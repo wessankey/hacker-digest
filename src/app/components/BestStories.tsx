@@ -306,8 +306,8 @@ function Sentiment({
                   summary?.sentiment === "positive"
                     ? "right-[12.67%]"
                     : summary?.sentiment === "neutral"
-                    ? "left-[48.5%]"
-                    : "left-[16.67%]"
+                      ? "left-[48.5%]"
+                      : "left-[16.67%]"
                 }`}
               ></div>
             </div>

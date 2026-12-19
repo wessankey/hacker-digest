@@ -31,7 +31,7 @@ export class SummaryService implements TSummaryService {
 
   async summarizeComments(
     title: string,
-    comments: TCommentItem[]
+    comments: TCommentItem[],
   ): Promise<CommentSummary | undefined> {
     const parsedComments = comments.map((comment) => ({
       by: comment.by,

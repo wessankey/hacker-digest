@@ -68,7 +68,7 @@ export async function getStory(storyId: string) {
 }
 
 export async function getSummary(
-  storyId: number
+  storyId: number,
 ): Promise<CommentSummary | null> {
   const docRef = firestore.collection("summary").doc(storyId.toString());
   const doc = await docRef.get();

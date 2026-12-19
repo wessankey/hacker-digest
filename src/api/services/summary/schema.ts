@@ -13,11 +13,11 @@ export type CommentSummary = z.infer<typeof commentSummarySchema>;
 export type TSummaryService = {
   getSummary: (
     story: Story,
-    comments: TCommentItem[]
+    comments: TCommentItem[],
   ) => Promise<CommentSummary | undefined>;
   getCachedSummary: (storyId: number) => Promise<CommentSummary | undefined>;
   summarizeComments: (
     title: string,
-    comments: TCommentItem[]
+    comments: TCommentItem[],
   ) => Promise<CommentSummary | undefined>;
 };
