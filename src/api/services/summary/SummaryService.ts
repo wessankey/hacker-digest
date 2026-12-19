@@ -1,5 +1,4 @@
-import { openai } from "@ai-sdk/openai";
-import { generateObject } from "ai";
+import { generateText, Output } from "ai";
 import Handlebars from "handlebars";
 import { createSummary, getSummary } from "../cache";
 import { Story, TCommentItem } from "../hackernews/types";
@@ -46,15 +45,15 @@ export class SummaryService implements TSummaryService {
     });
 
     try {
-      const { object } = await generateObject({
-        model: openai("gpt-4o-mini"),
-        system:
+      const { output } = await generateText({
+        model: "openai/gpt-4o-mini",
+        instructions:
           "You are a helpful assistant that summarizes comments from a Hacker News story.",
         prompt: prompt,
-        schema: commentSummarySchema,
+        output: Output.object({ schema: commentSummarySchema }),
       });
 
-      return object;
+      return output;
     } catch (error) {
       if (error instanceof Error) {
         console.error("Error generating summary:", error.message);
