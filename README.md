@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hacker Digest
 
-## Getting Started
+Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its comment thread: a short summary, the overall sentiment, and key insights. Summaries are cached in Firestore, so each story is only summarized once.
 
-First, run the development server:
+Built with Next.js 16, React 19, Tailwind CSS 4 and the AI SDK (through Vercel AI Gateway). Deployed on Vercel.
+
+## Prerequisites
+
+- [Bun](https://bun.sh) (package manager)
+- Node.js 26 (see `.nvmrc`)
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
+cp .env.example .env.local   # then fill in values
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+If you have access to the Vercel project, pull the real environment variables instead:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+vercel env pull .env.local
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Development
 
-## Learn More
+```bash
+bun run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open [http://localhost:3000](http://localhost:3000).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Set `ENVIRONMENT=development` to run in **mock mode**, which uses fixture data in `src/mock/` for stories and summaries and makes no LLM calls. The Firebase variables still need to be set in mock mode.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
+| Script                 | What it does                     |
+| ---------------------- | -------------------------------- |
+| `bun run dev`          | Start the dev server             |
+| `bun run build`        | Production build                 |
+| `bun run start`        | Serve the production build       |
+| `bun run lint`         | ESLint                           |
+| `bun run format`       | Format with Prettier             |
+| `bun run format:check` | Check formatting                 |
+| `bun run typecheck`    | TypeScript type check            |
+| `bun run test`         | Run tests with Bun's test runner |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deployment
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Pushes to `main` deploy to production on Vercel. Pull requests get preview deployments. GitHub Actions runs lint, format, type check, tests and build on every PR. Renovate opens weekly dependency update PRs.
+
+## Working with AI agents
+
+Agent instructions live in [`AGENTS.md`](AGENTS.md). `CLAUDE.md` imports it.
