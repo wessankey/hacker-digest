@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 type CallbackFunction = () => void;
 
 export const useClickOutside = <T extends HTMLElement>(
-  callback: CallbackFunction
+  callback: CallbackFunction,
 ): React.RefObject<T | null> => {
   const ref = useRef<T>(null);
 

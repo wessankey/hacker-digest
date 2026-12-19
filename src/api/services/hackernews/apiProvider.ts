@@ -24,7 +24,7 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
         const response = await fetch(`${this.baseUrl}/item/${id}.json`);
         const data = await response.json();
         return StorySchema.parse(data);
-      })
+      }),
     );
 
     return bestStories;
@@ -32,11 +32,11 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
 
   async getComments(story: Story): Promise<TCommentItem[]> {
     const commentDetailRequests = story.kids.map((childId) =>
-      fetch(`${this.baseUrl}/item/${childId}.json`)
+      fetch(`${this.baseUrl}/item/${childId}.json`),
     );
 
     const commentDetailsJson = await Promise.all(
-      (await Promise.all(commentDetailRequests)).map((detail) => detail.json())
+      (await Promise.all(commentDetailRequests)).map((detail) => detail.json()),
     );
 
     const commentDetailsParsed = z
@@ -44,7 +44,7 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
       .parse(commentDetailsJson)
       .filter(
         (comment) =>
-          !comment.dead && !comment.deleted && comment.type === "comment"
+          !comment.dead && !comment.deleted && comment.type === "comment",
       )
       .slice(0, MAX_COMMENTS)
       .map((comment) => ({

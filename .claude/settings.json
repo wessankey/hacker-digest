@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(bun install)",
+      "Bash(bun run dev)",
+      "Bash(bun run build)",
+      "Bash(bun run lint)",
+      "Bash(bun run format)",
+      "Bash(bun run format:check)",
+      "Bash(bun run typecheck)",
+      "Bash(bun run test)",
+      "Bash(bun test:*)",
+      "Bash(bunx tsc --noEmit)",
+      "Bash(bunx prettier --check:*)",
+      "Bash(bunx prettier --write:*)"
+    ]
+  },
+  "enableAllProjectMcpServers": false,
+  "enabledMcpjsonServers": ["next-devtools"],
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // empty' | xargs -r bunx prettier --write --ignore-unknown --log-level warn"
+          }
+        ]
+      }
+    ]
+  }
+}

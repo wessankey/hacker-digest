@@ -1,6 +1,6 @@
-import admin from "firebase-admin";
 import {
   App,
+  cert,
   getApps,
   initializeApp,
   ServiceAccount,
@@ -34,7 +34,7 @@ const currentApps = getApps();
 
 if (currentApps.length === 0) {
   app = initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+    credential: cert(serviceAccount),
   });
 } else {
   app = currentApps[0];
@@ -68,7 +68,7 @@ export async function getStory(storyId: string) {
 }
 
 export async function getSummary(
-  storyId: number
+  storyId: number,
 ): Promise<CommentSummary | null> {
   const docRef = firestore.collection("summary").doc(storyId.toString());
   const doc = await docRef.get();

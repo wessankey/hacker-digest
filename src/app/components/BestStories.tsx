@@ -95,7 +95,7 @@ function SummaryBody({
     <div className="flex flex-col items-start justify-between md:h-[31rem">
       <h3 className="text-2xl font-bold">{selectedStory.title}</h3>
 
-      <div className="flex-shrink flex-grow w-full">
+      <div className="shrink grow w-full">
         <div className="flex gap-10 ">
           <a
             href={selectedStory.url}
@@ -121,7 +121,7 @@ function SummaryBody({
         <SummaryDetail summary={summary} isLoading={isLoading} />
       </div>
 
-      <div className="w-full flex-shrink-0 border-t border-gray-300 dark:border-gray-700 mt-4">
+      <div className="w-full shrink-0 border-t border-gray-300 dark:border-gray-700 mt-4">
         <button
           className="mt-5 dark:bg-indigo-600 bg-indigo-300 hover:bg-indigo-400  dark:hover:bg-indigo-700 dark:text-white text-gray-700 px-4 py-2 rounded-md font-bold"
           onClick={handleClose}
@@ -184,10 +184,10 @@ function StoryTile({
 }) {
   return (
     <div
-      className="h-28 md:w-64 lg:w-56 w-full rounded-md p-4 flex-shrink-0 text-center hover:scale-105  shadow-lg hover:shadow-md transition-shadow duration-200 hover:cursor-pointer flex items-center justify-center dark:bg-indigo-700  bg-indigo-300 bg-opacity-50 font-semibold"
+      className="h-28 md:w-64 lg:w-56 w-full rounded-md p-4 shrink-0 text-center hover:scale-105  shadow-lg hover:shadow-md transition-shadow duration-200 hover:cursor-pointer flex items-center justify-center dark:bg-indigo-700/50  bg-indigo-300/50 font-semibold"
       onClick={() => onSelect(story)}
     >
-      <p className="blur-none bg-opacity-0 line-clamp-2">{story.title}</p>
+      <p className="blur-none line-clamp-2">{story.title}</p>
     </div>
   );
 }
@@ -225,7 +225,7 @@ function SummaryDetail({
               <SummaryDetailTab label="Sentiment" />
               <SummaryDetailTab label="Key Insights" />
             </TabList>
-            <TabPanels className="md:h-[19.5rem] overflow-y-auto">
+            <TabPanels className="md:h-78 overflow-y-auto">
               <TabPanel key="name" className="rounded-xl px-3">
                 <Summary summary={summary} isLoading={isLoading} />
               </TabPanel>
@@ -306,8 +306,8 @@ function Sentiment({
                   summary?.sentiment === "positive"
                     ? "right-[12.67%]"
                     : summary?.sentiment === "neutral"
-                    ? "left-[48.5%]"
-                    : "left-[16.67%]"
+                      ? "left-[48.5%]"
+                      : "left-[16.67%]"
                 }`}
               ></div>
             </div>
@@ -350,7 +350,7 @@ function KeyInsights({
           <ul className="list-none list-inside space-y-4">
             {summary?.keyInsights?.map((insight) => (
               <li key={insight} className="flex items-start gap-3">
-                <Lightbulb className="w-5 h-5 text-amber-500 mt-1 flex-shrink-0" />
+                <Lightbulb className="w-5 h-5 text-amber-500 mt-1 shrink-0" />
                 <span>{insight}</span>
               </li>
             ))}
@@ -365,7 +365,7 @@ function SummaryDetailTab({ label }: { label: string }) {
   return (
     <Tab
       key="name"
-      className="rounded-full py-1 px-3 text-sm/6 font-semibold focus:outline-none data-[focus]:outline-1 dark:text-white dark:data-[selected]:bg-white/10 dark:data-[selected]:data-[hover]:bg-white/10 dark:data-[hover]:bg-white/5 dark:data-[focus]:outline-white data-[selected]:bg-indigo-500/30 data-[selected]:data-[hover]:bg-indigo-500/30 data-[selected]:text-indigo-900 data-[hover]:bg-indigo-500/20 hover:bg-indigo-500/10 data-[focus]:outline-indigo-500"
+      className="rounded-full py-1 px-3 text-sm/6 font-semibold focus:outline-hidden data-focus:outline-1 dark:text-white dark:data-selected:bg-white/10 dark:data-selected:data-hover:bg-white/10 dark:data-hover:bg-white/5 dark:data-focus:outline-white data-selected:bg-indigo-500/30 data-selected:data-hover:bg-indigo-500/30 data-selected:text-indigo-900 data-hover:bg-indigo-500/20 hover:bg-indigo-500/10 data-focus:outline-indigo-500"
     >
       {label}
     </Tab>
