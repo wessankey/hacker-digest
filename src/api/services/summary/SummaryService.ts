@@ -47,7 +47,6 @@ export class SummaryService implements TSummaryService {
 
     try {
       const { object } = await generateObject({
-        // @ts-expect-error - not sure why this is an issue
         model: openai("gpt-4o-mini"),
         system:
           "You are a helpful assistant that summarizes comments from a Hacker News story.",
