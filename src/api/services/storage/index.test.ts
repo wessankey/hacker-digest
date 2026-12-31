@@ -1,23 +1,16 @@
+import { commentSummary } from "@/mock/summary";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import path from "node:path";
-import type { CommentSummary } from "../summary/schema";
 import { createSummaryStore } from "./index";
 import { summaries } from "./schema";
 
 const client = new PGlite();
 const db = drizzle(client);
 const store = createSummaryStore(() => db);
-
-const summary: CommentSummary = {
-  summary: ["First.", "Second."],
-  keyInsights: ["One", "Two", "Three"],
-  sentiment: "neutral",
-  justification: "Balanced.",
-};
 
 beforeAll(async () => {
   // The committed migrations, so that the tests run against the real schema.
@@ -42,19 +35,19 @@ describe("summary store", () => {
   test("reads back a saved summary", async () => {
     await store.saveSummary({
       storyId: 101,
-      content: summary,
+      content: commentSummary,
       model: "provider/model",
       commentCount: 7,
     });
 
-    expect(await store.getSummary(101)).toEqual(summary);
+    expect(await store.getSummary(101)).toEqual(commentSummary);
   });
 
   test("stores the model, comment count and creation time", async () => {
     const before = Date.now();
     await store.saveSummary({
       storyId: 102,
-      content: summary,
+      content: commentSummary,
       model: "provider/model",
       commentCount: 42,
     });
@@ -62,7 +55,7 @@ describe("summary store", () => {
     const row = await rowFor(102);
     expect(row).toEqual({
       storyId: 102,
-      content: summary,
+      content: commentSummary,
       model: "provider/model",
       commentCount: 42,
       createdAt: expect.any(Date),
@@ -76,11 +69,11 @@ describe("summary store", () => {
   });
 
   test("keeps the first summary when a story is saved twice", async () => {
-    const first = { storyId: 103, content: summary, model: "a/first" };
+    const first = { storyId: 103, content: commentSummary, model: "a/first" };
     await store.saveSummary({ ...first, commentCount: 1 });
     await store.saveSummary({
       storyId: 103,
-      content: { ...summary, justification: "Later." },
+      content: { ...commentSummary, justification: "Later." },
       model: "b/second",
       commentCount: 2,
     });
