@@ -39,5 +39,7 @@ export type TCommentItem = Pick<
 
 export interface HackerNewsProvider {
   getBestStories: () => Promise<Story[]>;
+  /** Resolves to nothing unless the ID is a live story with comments. */
+  getStory: (id: number) => Promise<Story | undefined>;
   getComments: (story: Story) => Promise<TCommentItem[]>;
 }

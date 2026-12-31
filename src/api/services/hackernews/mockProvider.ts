@@ -7,6 +7,13 @@ export class HackerNewsMockProvider implements HackerNewsProvider {
     return bestStoriesMock;
   }
 
+  async getStory(id: number): Promise<Story | undefined> {
+    return bestStoriesMock.find(
+      (story) =>
+        story.id === id && story.type === "story" && story.kids.length > 0,
+    );
+  }
+
   async getComments(story: Story): Promise<TCommentItem[]> {
     return story.kids.reduce<TCommentItem[]>((acc, cur) => {
       const comment = mockComments[cur.toString()];

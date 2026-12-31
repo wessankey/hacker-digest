@@ -30,6 +30,23 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
     return bestStories;
   }
 
+  async getStory(id: number): Promise<Story | undefined> {
+    const response = await fetch(`${this.baseUrl}/item/${id}.json`);
+    if (!response.ok) {
+      throw new Error(`Hacker News responded with ${response.status}`);
+    }
+
+    // An unknown ID is a successful response with a `null` body.
+    const item = await response.json();
+    if (item?.type !== "story" || item.dead || item.deleted) return undefined;
+
+    // Items without comments omit `kids`.
+    const story = StorySchema.safeParse(item);
+    if (!story.success || story.data.kids.length === 0) return undefined;
+
+    return story.data;
+  }
+
   async getComments(story: Story): Promise<TCommentItem[]> {
     const commentDetailRequests = story.kids.map((childId) =>
       fetch(`${this.baseUrl}/item/${childId}.json`),
