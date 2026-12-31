@@ -45,7 +45,38 @@ This separation is what keeps preview deployments and local runs away from produ
 
 The schema is in `src/api/services/storage/schema.ts`. To change it, edit that file, run `bun run db:generate` (no database needed) and commit the SQL it writes to `drizzle/`.
 
-Vercel builds with `bun run build:vercel` (set in `vercel.json`), which applies pending migrations before `next build`. A failed migration stops the deployment. All previews share one database, so a migration on one branch affects the others. A migration older than one already applied (branches deployed or merged out of order) would be skipped, so that fails the deployment too, naming the migration to regenerate. To apply migrations to your development database yourself, run `bun run db:migrate`.
+Vercel builds with `bun run build:vercel` (set in `vercel.json`), which applies pending migrations before `next build`. A failed migration stops the deployment. All previews share one database, so a migration on one branch affects the others. A migration older than one already applied (branches deployed or merged out of order) would be skipped, so that fails the deployment too. To apply migrations to your development database yourself, run `bun run db:migrate`.
+
+### Recovering from a skipped migration
+
+The deployment fails with `Not applied to this database: <names>`. If an applied migration file was edited, restore it. Otherwise it was skipped. Don't use `drizzle-kit drop`, which can lose the change or repeat one.
+
+**Branch not merged yet:** merge the base branch first, resolving `schema.ts` to keep both sides' changes, then replace `drizzle/` with the base's version and generate one new migration:
+
+```bash
+git fetch && git merge origin/main   # conflicts in drizzle/ are replaced next
+rm -rf drizzle && git checkout origin/main -- drizzle
+bun run db:generate
+```
+
+Add back any hand-written SQL, then commit.
+
+**Already merged:** keep the migration, and make it run again safely:
+
+1. In each named `.sql` file, make every statement safe to repeat (`ADD COLUMN IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS`).
+2. In `drizzle/meta/_journal.json`, set its `when` to the current time (`bun -e 'console.log(Date.now())'`).
+3. Run `bun run db:generate`. If it writes a migration, make that safe to repeat too.
+4. Commit and deploy.
+
+If a statement can't be made safe to repeat, or a later migration changed what it created, the database needs a manual repair instead.
+
+**Preview database already ran part of the old version:** the new migration can fail there with `already exists`. Repair it by hand, or reset it (this deletes its summaries) and redeploy:
+
+```sql
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public;
+DROP SCHEMA drizzle CASCADE;
+```
 
 ## Scripts
 

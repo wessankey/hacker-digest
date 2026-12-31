@@ -28,8 +28,8 @@ export async function assertMigrationsApplied(
 
   if (missing.length > 0) {
     throw new Error(
-      `Not applied to this database: ${missing.join(", ")}. A newer migration was applied first, or the file changed after it was applied. ` +
-        "If it was skipped, regenerate it so that it is newer: remove it with `bunx drizzle-kit drop`, then run `bun run db:generate`.",
+      `Not applied to this database: ${missing.join(", ")}. Either a newer migration was applied first, so it was skipped, or its file was edited after it was applied. ` +
+        'See "Recovering from a skipped migration" in the README.',
     );
   }
 }

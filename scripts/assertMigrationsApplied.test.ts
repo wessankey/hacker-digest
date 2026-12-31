@@ -55,7 +55,9 @@ describe("assertMigrationsApplied", () => {
 
     expect(error.message).toContain("0001_earlier");
     expect(error.message).not.toContain("0000_shared");
-    expect(error.message).toContain("bun run db:generate");
+    expect(error.message).toContain(
+      '"Recovering from a skipped migration" in the README',
+    );
   });
 
   test("accepts a database that also has another branch's migrations", async () => {
