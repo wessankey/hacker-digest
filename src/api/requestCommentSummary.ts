@@ -35,7 +35,10 @@ export async function requestCommentSummary(
     comments = await provider.getComments(story);
   } catch (error) {
     if (error instanceof Error) {
-      console.error("Error fetching from Hacker News:", error.message);
+      console.error(
+        "Error fetching the story or its discussion:",
+        error.message,
+      );
     }
     return undefined;
   }

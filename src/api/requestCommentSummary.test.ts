@@ -23,7 +23,13 @@ const story: Story = {
 };
 
 const comments: TCommentItem[] = [
-  { by: "bob", id: 201, parent: 101, text: "Comment from Hacker News" },
+  {
+    by: "bob",
+    id: 201,
+    parent: 101,
+    depth: 0,
+    text: "Comment from Hacker News",
+  },
 ];
 
 const summary: CommentSummary = {
@@ -133,7 +139,7 @@ describe("requestCommentSummary", () => {
 
       expect(await requestCommentSummary(101, fakes)).toBeUndefined();
       expect(consoleError).toHaveBeenCalledWith(
-        "Error fetching from Hacker News:",
+        "Error fetching the story or its discussion:",
         "network down",
       );
       expectNoSummaryGenerated(fakes);
