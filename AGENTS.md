@@ -1,12 +1,12 @@
 # AGENTS.md
 
-Hacker Digest is a Next.js app that lists the current best Hacker News stories and, on demand, uses an LLM to summarize each story's comment thread (summary, sentiment, key insights). Summaries are cached in Firestore.
+Hacker Digest is a Next.js app that lists the current best Hacker News stories and, on demand, uses an LLM to summarize each story's comment thread (summary, sentiment, key insights). Summaries are stored in Postgres.
 
 ## Stack
 
 - Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4
 - AI SDK 7 via Vercel AI Gateway (model `openai/gpt-4o-mini`)
-- Firestore through `firebase-admin` (server only)
+- Neon Postgres through Drizzle ORM and `@neondatabase/serverless` (server only); tests use PGlite
 - Bun is the package manager. Node 26 is the runtime (`.nvmrc`, `engines`), locally and on Vercel.
 
 ## Layout
@@ -16,22 +16,27 @@ Hacker Digest is a Next.js app that lists the current best Hacker News stories a
 - `src/api/requestCommentSummary.ts`: validates the story ID and produces the summary; `commentSummary.ts` should export only the action
 - `src/api/services/hackernews/`: HN API provider and mock provider
 - `src/api/services/summary/`: LLM summary service, prompt (Handlebars), Zod schema, mock service
-- `src/api/services/cache/`: Firestore read/write for summaries
+- `src/api/services/storage/`: table definition and Postgres read/write for summaries
+- `src/api/services/cache/`: old Firestore code, no longer imported (WES-49 removes it)
+- `drizzle/`: generated migrations, committed; `scripts/migrate.ts` applies them
 - `src/mock/`: fixture data for mock mode
 
 ## Commands
 
 Use Bun for everything. Never use npm, yarn or pnpm, and never create `package-lock.json`.
 
-| Task       | Command                                                            |
-| ---------- | ------------------------------------------------------------------ |
-| Install    | `bun install`                                                      |
-| Dev server | `bun run dev`                                                      |
-| Build      | `bun run build`                                                    |
-| Lint       | `bun run lint`                                                     |
-| Format     | `bun run format` (check only: `bun run format:check`)              |
-| Type check | `bun run typecheck`                                                |
-| Test       | `bun run test` (Bun's test runner, `*.test.ts` next to the source) |
+| Task                 | Command                                                            |
+| -------------------- | ------------------------------------------------------------------ |
+| Install              | `bun install`                                                      |
+| Dev server           | `bun run dev`                                                      |
+| Build                | `bun run build`                                                    |
+| Lint                 | `bun run lint`                                                     |
+| Format               | `bun run format` (check only: `bun run format:check`)              |
+| Type check           | `bun run typecheck`                                                |
+| Test                 | `bun run test` (Bun's test runner, `*.test.ts` next to the source) |
+| Generate a migration | `bun run db:generate` (no database needed)                         |
+| Apply migrations     | `bun run db:migrate`                                               |
+| Vercel build         | `bun run build:vercel` (set in `vercel.json`)                      |
 
 Before handing work back, run lint, format:check, typecheck, test and build. CI (`.github/workflows/ci.yml`) runs the same.
 
@@ -40,7 +45,8 @@ Before handing work back, run lint, format:check, typecheck, test and build. CI 
 See `.env.example`. Real values come from Vercel: `vercel env pull .env.local`.
 
 - `ENVIRONMENT=development` turns on mock mode: mock HN data and mock summaries, no LLM calls.
-- The Firestore module initializes on import, so the `FIREBASE_*` variables must be set even in mock mode, or opening a summary fails.
+- The database connects on the first query, so mock mode, tests and `bun run build` need no credentials. Keep it that way.
+- Production has its own database; Preview and Development share another.
 - On Vercel the AI Gateway authenticates with OIDC. Locally, set `AI_GATEWAY_API_KEY`.
 
 ## Conventions

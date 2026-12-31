@@ -4,3 +4,4 @@ build
 bun.lock
 .agents
 skills-lock.json
+drizzle

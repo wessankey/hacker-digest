@@ -1,13 +1,15 @@
 import { generateText, Output } from "ai";
 import Handlebars from "handlebars";
-import { createSummary, getSummary } from "../cache";
 import { Story, TCommentItem } from "../hackernews/types";
+import { summaryStore, SummaryStore } from "../storage";
 import { prompt as promptSource } from "./prompt";
 import {
   CommentSummary,
   commentSummarySchema,
   TSummaryService,
 } from "./schema";
+
+const MODEL = "openai/gpt-4o-mini";
 
 Handlebars.registerHelper({
   json: function (context) {
@@ -16,17 +18,24 @@ Handlebars.registerHelper({
 });
 
 export class SummaryService implements TSummaryService {
+  constructor(private readonly store: SummaryStore = summaryStore) {}
+
   async getSummary(story: Story, comments: TCommentItem[]) {
     const summary = await this.summarizeComments(story.title, comments);
     if (summary) {
-      await createSummary(story.id, summary);
+      await this.store.saveSummary({
+        storyId: story.id,
+        content: summary,
+        model: MODEL,
+        // Every comment given to summarizeComments goes into the prompt.
+        commentCount: comments.length,
+      });
       return summary;
     }
   }
 
   async getCachedSummary(storyId: number): Promise<CommentSummary | undefined> {
-    const cachedSummary = await getSummary(storyId);
-    if (cachedSummary) return cachedSummary;
+    return this.store.getSummary(storyId);
   }
 
   async summarizeComments(
@@ -46,7 +55,7 @@ export class SummaryService implements TSummaryService {
 
     try {
       const { output } = await generateText({
-        model: "openai/gpt-4o-mini",
+        model: MODEL,
         instructions:
           "You are a helpful assistant that summarizes comments from a Hacker News story.",
         prompt: prompt,
