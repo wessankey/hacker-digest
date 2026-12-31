@@ -1,6 +1,6 @@
 # Hacker Digest
 
-Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its comment thread: a short summary, the overall sentiment, and key insights. Summaries are stored in Postgres, so each story is only summarized once.
+Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, the overall sentiment, and key insights. Summaries are stored in Postgres, so each story is only summarized once.
 
 Built with Next.js 16, React 19, Tailwind CSS 4, the AI SDK (through Vercel AI Gateway) and Neon Postgres with Drizzle ORM. Deployed on Vercel.
 
@@ -45,7 +45,7 @@ This separation is what keeps preview deployments and local runs away from produ
 
 The schema is in `src/api/services/storage/schema.ts`. To change it, edit that file, run `bun run db:generate` (no database needed) and commit the SQL it writes to `drizzle/`.
 
-Vercel builds with `bun run build:vercel` (set in `vercel.json`), which applies pending migrations before `next build`. A failed migration stops the deployment. All previews share one database, so a migration on one branch affects the others. To apply migrations to your development database yourself, run `bun run db:migrate`.
+Vercel builds with `bun run build:vercel` (set in `vercel.json`), which applies pending migrations before `next build`. A failed migration stops the deployment. All previews share one database, so a migration on one branch affects the others. A migration older than one already applied (branches deployed or merged out of order) would be skipped, so that fails the deployment too, naming the migration to regenerate. To apply migrations to your development database yourself, run `bun run db:migrate`.
 
 ## Scripts
 

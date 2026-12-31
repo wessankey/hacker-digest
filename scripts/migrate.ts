@@ -3,6 +3,7 @@
 import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { migrate } from "drizzle-orm/neon-serverless/migrator";
+import { assertMigrationsApplied } from "./assertMigrationsApplied";
 
 // Migrations need the direct connection, not the pooled one.
 const url = process.env.DATABASE_URL_UNPOOLED;
@@ -11,6 +12,8 @@ if (!url) {
 }
 
 const pool = new Pool({ connectionString: url });
-await migrate(drizzle(pool), { migrationsFolder: "drizzle" });
+const db = drizzle(pool);
+await migrate(db, { migrationsFolder: "drizzle" });
+await assertMigrationsApplied(db, "drizzle");
 await pool.end();
 console.log("Migrations applied");
