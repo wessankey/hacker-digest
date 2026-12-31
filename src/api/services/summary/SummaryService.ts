@@ -14,14 +14,14 @@ export class SummaryService implements TSummaryService {
   constructor(private readonly store: SummaryStore = summaryStore) {}
 
   async getSummary(story: Story, comments: TCommentItem[]) {
-    const summary = await this.summarizeComments(story.title, comments);
+    const { prompt, commentCount } = buildPrompt(story.title, comments);
+    const summary = await this.generate(prompt);
     if (summary) {
       await this.store.saveSummary({
         storyId: story.id,
         content: summary,
         model: MODEL,
-        // Every comment given to summarizeComments goes into the prompt.
-        commentCount: comments.length,
+        commentCount,
       });
       return summary;
     }
@@ -35,8 +35,10 @@ export class SummaryService implements TSummaryService {
     title: string,
     comments: TCommentItem[],
   ): Promise<CommentSummary | undefined> {
-    const prompt = buildPrompt(title, comments);
+    return this.generate(buildPrompt(title, comments).prompt);
+  }
 
+  private async generate(prompt: string): Promise<CommentSummary | undefined> {
     try {
       const { output } = await generateText({
         model: MODEL,
