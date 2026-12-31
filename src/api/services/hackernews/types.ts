@@ -4,7 +4,8 @@ export const StorySchema = z.object({
   by: z.string(),
   descendants: z.number(),
   id: z.number(),
-  kids: z.array(z.number()),
+  // Hacker News omits `kids` when there are no comments.
+  kids: z.array(z.number()).default([]),
   score: z.number(),
   time: z.number(),
   title: z.string(),
@@ -44,6 +45,7 @@ export type TCommentItem = {
 };
 
 export interface HackerNewsProvider {
+  /** Leaves out stories that fail to load or have no comments, and rejects if none could be loaded. */
   getBestStories: () => Promise<Story[]>;
   /** Resolves to nothing unless the ID is a story that isn't dead or deleted and has comments. */
   getStory: (id: number) => Promise<Story | undefined>;

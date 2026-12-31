@@ -9,6 +9,8 @@ import {
   TCommentItem,
 } from "./types";
 
+const ITEM_TIMEOUT_MS = 5000;
+
 export class HackerNewsAPIProvider implements HackerNewsProvider {
   private readonly baseUrl = "https://hacker-news.firebaseio.com/v0/";
   private readonly algoliaUrl = "https://hn.algolia.com/api/v1";
@@ -19,27 +21,45 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
     const bestStoryIds = BestStoriesSchema.parse(data);
 
     const bestStories = await Promise.all(
-      bestStoryIds.slice(0, 16).map(async (id) => {
-        const response = await fetch(`${this.baseUrl}/item/${id}.json`);
-        const data = await response.json();
-        return StorySchema.parse(data);
-      }),
+      bestStoryIds.slice(0, 16).map((id) =>
+        this.fetchStory(id).catch((error) => {
+          console.error(`Error fetching story ${id}:`, error);
+          return undefined;
+        }),
+      ),
     );
 
-    return bestStories;
+    // An empty home page would hide that every request failed.
+    if (bestStories.length > 0 && bestStories.every((story) => !story)) {
+      throw new Error("Could not load any story from Hacker News");
+    }
+
+    return bestStories.filter(
+      (story): story is Story => !!story && story.kids.length > 0,
+    );
   }
 
-  async getStory(id: number): Promise<Story | undefined> {
-    const response = await fetch(`${this.baseUrl}/item/${id}.json`);
+  private async fetchStory(id: number): Promise<Story> {
+    return StorySchema.parse(await this.fetchItem(id));
+  }
+
+  private async fetchItem(id: number) {
+    // The signal also aborts a body that stalls partway.
+    const response = await fetch(`${this.baseUrl}/item/${id}.json`, {
+      signal: AbortSignal.timeout(ITEM_TIMEOUT_MS),
+    });
     if (!response.ok) {
       throw new Error(`Hacker News responded with ${response.status}`);
     }
 
+    return response.json();
+  }
+
+  async getStory(id: number): Promise<Story | undefined> {
     // An unknown ID is a successful response with a `null` body.
-    const item = await response.json();
+    const item = await this.fetchItem(id);
     if (item?.type !== "story" || item.dead || item.deleted) return undefined;
 
-    // Items without comments omit `kids`.
     const story = StorySchema.safeParse(item);
     if (!story.success || story.data.kids.length === 0) return undefined;
 

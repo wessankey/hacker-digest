@@ -12,7 +12,7 @@ import {
   RefreshCcw,
   SquareArrowOutUpRight,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 import { Modal } from "./Modal";
 import { fetchCommentSummary } from "@/api/commentSummary";
@@ -22,8 +22,11 @@ export function BestStories({ stories }: { stories: Story[] }) {
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState<CommentSummary | null>(null);
   const [error, setError] = useState(false);
+  const latestRequest = useRef(0);
 
   const handleSelectStory = async (story: Story) => {
+    const request = ++latestRequest.current;
+    setSummary(null);
     setError(false);
     setSelectedStory(story);
     setLoading(true);
@@ -34,10 +37,11 @@ export function BestStories({ stories }: { stories: Story[] }) {
     } catch (error) {
       console.error("Error fetching summary:", error);
     }
+    // The reader has since closed the modal or started another request.
+    if (request !== latestRequest.current) return;
     setLoading(false);
 
     if (!result) {
-      setSummary(null);
       setError(true);
     } else {
       setSummary(result);
@@ -45,6 +49,7 @@ export function BestStories({ stories }: { stories: Story[] }) {
   };
 
   const handleClose = () => {
+    latestRequest.current++;
     setSelectedStory(null);
     setSummary(null);
     setError(false);
