@@ -1,19 +1,12 @@
 import { generateText, Output } from "ai";
-import Handlebars from "handlebars";
 import { createSummary, getSummary } from "../cache";
 import { Story, TCommentItem } from "../hackernews/types";
-import { prompt as promptSource } from "./prompt";
+import { buildPrompt } from "./buildPrompt";
 import {
   CommentSummary,
   commentSummarySchema,
   TSummaryService,
 } from "./schema";
-
-Handlebars.registerHelper({
-  json: function (context) {
-    return JSON.stringify(context, null, 2);
-  },
-});
 
 export class SummaryService implements TSummaryService {
   async getSummary(story: Story, comments: TCommentItem[]) {
@@ -33,16 +26,7 @@ export class SummaryService implements TSummaryService {
     title: string,
     comments: TCommentItem[],
   ): Promise<CommentSummary | undefined> {
-    const parsedComments = comments.map((comment) => ({
-      by: comment.by,
-      text: comment.text,
-    }));
-
-    const promptTemplate = Handlebars.compile(promptSource);
-    const prompt = promptTemplate({
-      storyTitle: title,
-      comments: parsedComments,
-    });
+    const prompt = buildPrompt(title, comments);
 
     try {
       const { output } = await generateText({
