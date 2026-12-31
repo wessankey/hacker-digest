@@ -4,7 +4,8 @@ export const StorySchema = z.object({
   by: z.string(),
   descendants: z.number(),
   id: z.number(),
-  kids: z.array(z.number()),
+  // Hacker News omits `kids` when there are no comments.
+  kids: z.array(z.number()).default([]),
   score: z.number(),
   time: z.number(),
   title: z.string(),

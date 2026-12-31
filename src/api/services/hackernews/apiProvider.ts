@@ -20,14 +20,26 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
     const bestStoryIds = BestStoriesSchema.parse(data);
 
     const bestStories = await Promise.all(
-      bestStoryIds.slice(0, 16).map(async (id) => {
-        const response = await fetch(`${this.baseUrl}/item/${id}.json`);
-        const data = await response.json();
-        return StorySchema.parse(data);
-      }),
+      bestStoryIds.slice(0, 16).map((id) =>
+        this.fetchStory(id).catch((error) => {
+          console.error(`Error fetching story ${id}:`, error);
+          return undefined;
+        }),
+      ),
     );
 
-    return bestStories;
+    return bestStories.filter(
+      (story): story is Story => !!story && story.kids.length > 0,
+    );
+  }
+
+  private async fetchStory(id: number): Promise<Story> {
+    const response = await fetch(`${this.baseUrl}/item/${id}.json`);
+    if (!response.ok) {
+      throw new Error(`Hacker News responded with ${response.status}`);
+    }
+
+    return StorySchema.parse(await response.json());
   }
 
   async getStory(id: number): Promise<Story | undefined> {
@@ -40,7 +52,6 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
     const item = await response.json();
     if (item?.type !== "story" || item.dead || item.deleted) return undefined;
 
-    // Items without comments omit `kids`.
     const story = StorySchema.safeParse(item);
     if (!story.success || story.data.kids.length === 0) return undefined;
 

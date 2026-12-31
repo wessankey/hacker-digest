@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { HackerNewsAPIProvider } from "./apiProvider";
 
 const realFetch = globalThis.fetch;
@@ -60,5 +60,79 @@ describe("HackerNewsAPIProvider.getStory", () => {
     stubFetch({ error: "unavailable" }, 503);
 
     await expect(provider.getStory(101)).rejects.toThrow("503");
+  });
+});
+
+describe("HackerNewsAPIProvider.getBestStories", () => {
+  const provider = new HackerNewsAPIProvider();
+  const story = (id: number) => ({ ...item, id });
+  // JSON drops the key altogether.
+  const withoutKids = { ...story(2), kids: undefined };
+
+  // Answers the list request with `ids` and each item request from `items`.
+  function stubBestStories(
+    ids: number[],
+    items: Record<number, () => Response> = {},
+  ) {
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      urls.push(url);
+      if (url.endsWith("/beststories.json")) return Response.json(ids);
+      const id = Number(url.match(/(\d+)\.json$/)![1]);
+      return items[id]?.() ?? Response.json(story(id));
+    }) as unknown as typeof fetch;
+    return urls;
+  }
+
+  let logged: ReturnType<typeof spyOn<Console, "error">>;
+  beforeEach(() => {
+    logged = spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    logged.mockRestore();
+  });
+
+  const ids = async () => (await provider.getBestStories()).map((s) => s.id);
+
+  test.each([
+    ["omits `kids`", withoutKids],
+    ["has an empty `kids`", { ...story(2), kids: [] }],
+  ])("leaves out a story that %s without logging it", async (_, body) => {
+    stubBestStories([1, 2, 3], { 2: () => Response.json(body) });
+
+    expect(await ids()).toEqual([1, 3]);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  test.each<[string, () => Response]>([
+    ["an invalid story", () => Response.json({ ...story(2), title: 5 })],
+    ["a `null` item", () => Response.json(null)],
+    ["a body that isn't JSON", () => new Response("<html>")],
+    ["a non-OK status", () => Response.json(story(2), { status: 503 })],
+    [
+      "a rejected request",
+      () => {
+        throw new TypeError("network down");
+      },
+    ],
+  ])("skips and logs %s, keeping the rest in order", async (_, respond) => {
+    stubBestStories([3, 2, 1], { 2: respond });
+
+    expect(await ids()).toEqual([3, 1]);
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
+
+  test("considers only the first 16 IDs", async () => {
+    const all = Array.from({ length: 20 }, (_, i) => i + 1);
+    const urls = stubBestStories(all, { 1: () => Response.json(null) });
+
+    expect(await ids()).toEqual(all.slice(1, 16));
+    expect(urls).toHaveLength(17);
+  });
+
+  test("throws when the list request fails", async () => {
+    stubFetch({ error: "unavailable" }, 503);
+
+    await expect(provider.getBestStories()).rejects.toThrow();
   });
 });
