@@ -14,4 +14,17 @@ describe("HackerNewsMockProvider", () => {
       expect(await provider.getComments(story!)).not.toBeEmpty();
     }
   });
+
+  test("returns nested replies in the same shape as the real provider", async () => {
+    const [story] = await provider.getBestStories();
+    const comments = await provider.getComments(story);
+    const depths = new Map([[story.id, -1]]);
+
+    for (const { id, parent, depth, text } of comments) {
+      expect(depths.get(parent)).toBe(depth - 1);
+      expect(text).not.toMatch(/<a |<p>|&#x/);
+      depths.set(id, depth);
+    }
+    expect(Math.max(...depths.values())).toBeGreaterThanOrEqual(2);
+  });
 });

@@ -1,0 +1,266 @@
+{
+  "author": "pranshuchittora",
+  "children": [
+    {
+      "author": "quietfox",
+      "children": [
+        {
+          "author": "PetahNZ",
+          "children": [],
+          "created_at": "2026-12-31T11:18:40.000Z",
+          "created_at_i": 1798715920,
+          "id": 51131329,
+          "options": [],
+          "parent_id": 51131033,
+          "points": null,
+          "story_id": 51130763,
+          "text": "The year of the AI. For better or worse.",
+          "title": null,
+          "type": "comment",
+          "url": null
+        },
+        {
+          "author": "synthetic_user",
+          "children": [],
+          "created_at": "2026-12-31T00:00:00.000Z",
+          "created_at_i": 1798675200,
+          "id": 900000003,
+          "options": [],
+          "parent_id": 51131033,
+          "points": null,
+          "story_id": 51130763,
+          "text": null,
+          "title": null,
+          "type": "comment",
+          "url": null
+        },
+        {
+          "author": null,
+          "children": [],
+          "created_at": "2026-12-31T00:00:00.000Z",
+          "created_at_i": 1798675200,
+          "id": 900000004,
+          "options": [],
+          "parent_id": 51131033,
+          "points": null,
+          "story_id": 51130763,
+          "text": "Synthetic comment without an author.",
+          "title": null,
+          "type": "comment",
+          "url": null
+        }
+      ],
+      "created_at": "2026-12-31T10:44:17.000Z",
+      "created_at_i": 1798713857,
+      "id": 51131033,
+      "options": [],
+      "parent_id": 51130763,
+      "points": null,
+      "story_id": 51130763,
+      "text": "Let\u2019s make this our year. For ourselves, our families, our professions and our communities. Every little step counts. Good luck  (have fun, don\u2019t die) everyone!",
+      "title": null,
+      "type": "comment",
+      "url": null
+    },
+    {
+      "author": "grvdrm",
+      "children": [
+        {
+          "author": "itsmeangelos",
+          "children": [
+            {
+              "author": "grvdrm",
+              "children": [
+                {
+                  "author": "itsmeangelos",
+                  "children": [
+                    {
+                      "author": "grvdrm",
+                      "children": [
+                        {
+                          "author": "itsmeangelos",
+                          "children": [],
+                          "created_at": "2026-12-31T21:07:47.000Z",
+                          "created_at_i": 1798751267,
+                          "id": 51138780,
+                          "options": [],
+                          "parent_id": 51137309,
+                          "points": null,
+                          "story_id": 51130763,
+                          "text": "I&#x27;m writing it in rust as a pure scripting language. I wanted to learn and play around with stuff like logos, rowan to build out lexers and parsers to ASTs, in general just understand how you&#x27;d write an interpreter which produces sound and still keep it real time (for live iteration) with growing and complicated models for instruments.<p>In comparison to like Strudel or Tone.js, the syntax I chose its just more intuitive to me, specially mixing and composing. Similarly I&#x27;m making an &quot;std&quot; lib with all the instruments I find important written in the same language. For example all that you hear in the piece that I made is generated, not sampled. Still tbd, but I plan on open sourcing it, syntax wise its still quite rough dx wise.",
+                          "title": null,
+                          "type": "comment",
+                          "url": null
+                        }
+                      ],
+                      "created_at": "2026-12-31T19:06:56.000Z",
+                      "created_at_i": 1798744016,
+                      "id": 51137309,
+                      "options": [],
+                      "parent_id": 51137163,
+                      "points": null,
+                      "story_id": 51130763,
+                      "text": "Got it. Using something like Tone.js? Or Strudel? Am I thinking of the right platform behind the scenes?",
+                      "title": null,
+                      "type": "comment",
+                      "url": null
+                    }
+                  ],
+                  "created_at": "2026-12-31T18:55:57.000Z",
+                  "created_at_i": 1798743357,
+                  "id": 51137163,
+                  "options": [],
+                  "parent_id": 51134423,
+                  "points": null,
+                  "story_id": 51130763,
+                  "text": "To reply to both comments its a prototype of like really just writing songs as code, the whole song is a script in the spirit of top to bottom which you just run and get a score:<p><pre><code>  sound snare808(tune = 1, tone = 0.5, snappy = 0.5) { &#x2F;&#x2F; what a note hit would play\n      let low = partial(238Hz * tune, ring: 170ms) * (1 - 0.5 * tone) &#x2F;&#x2F; in here you can do for loops to develop the sound of a note\n      let high = partial(476Hz * tune, ring: 90ms) * (0.25 + 0.5 * tone)\n      let wires = lowpass(highpass(noise(), 1.8kHz), 9kHz) * decay(230ms) * snappy * 1.3\n      (low + high + wires) * note.vel * -7.9dB\n  }\n\n</code></pre>\nand using it horizontally (time runs left to right) like since that is just more natural for everyone:<p><pre><code>    snare808  .... X... .... X...\n\n</code></pre>\nI tried the approach of doing the bulk of instruments which I found interesting as sounds from code with measured values from real instruments where needed (like a physical piano) and it works quite well.",
+                  "title": null,
+                  "type": "comment",
+                  "url": null
+                }
+              ],
+              "created_at": "2026-12-31T15:52:30.000Z",
+              "created_at_i": 1798732350,
+              "id": 51134423,
+              "options": [],
+              "parent_id": 51132960,
+              "points": null,
+              "story_id": 51130763,
+              "text": "Sounds great! Would love to hear about your approach - especially after you mentioned &quot;imperative sound as code.&quot;<p>I&#x27;m on the more traditional DAW path with some of my making, but see a smoking pile of tokens in my rearview mirror from architecting and bulding my own DAW and instruments. So much fun either way, especially when mixed with my more traditional acoustic instrument background.",
+              "title": null,
+              "type": "comment",
+              "url": null
+            },
+            {
+              "author": null,
+              "children": [
+                {
+                  "author": "synthetic_user",
+                  "children": [],
+                  "created_at": "2026-12-31T00:00:00.000Z",
+                  "created_at_i": 1798675200,
+                  "id": 900000002,
+                  "options": [],
+                  "parent_id": 900000001,
+                  "points": null,
+                  "story_id": 51130763,
+                  "text": "<p>Synthetic reply under a deleted comment.",
+                  "title": null,
+                  "type": "comment",
+                  "url": null
+                }
+              ],
+              "created_at": "2026-12-31T00:00:00.000Z",
+              "created_at_i": 1798675200,
+              "id": 900000001,
+              "options": [],
+              "parent_id": 51132960,
+              "points": null,
+              "story_id": 51130763,
+              "text": null,
+              "title": null,
+              "type": "comment",
+              "url": null
+            }
+          ],
+          "created_at": "2026-12-31T14:10:21.000Z",
+          "created_at_i": 1798726221,
+          "id": 51132960,
+          "options": [],
+          "parent_id": 51132656,
+          "points": null,
+          "story_id": 51130763,
+          "text": "Ha, coincidentally likewise, I recently made a piece through an approach which finally makes kind of sense to me (imperative sound as code): <a href=\"https:&#x2F;&#x2F;www.youtube.com&#x2F;watch?v=UBUKQcXh3cY\" rel=\"nofollow\">https:&#x2F;&#x2F;www.youtube.com&#x2F;watch?v=UBUKQcXh3cY</a><p>Happy ny and best of luck towards your endeavors.",
+          "title": null,
+          "type": "comment",
+          "url": null
+        },
+        {
+          "author": "YZF",
+          "children": [
+            {
+              "author": "grvdrm",
+              "children": [
+                {
+                  "author": "YZF",
+                  "children": [
+                    {
+                      "author": "grvdrm",
+                      "children": [],
+                      "created_at": "2026-12-31T20:09:04.000Z",
+                      "created_at_i": 1798747744,
+                      "id": 51138168,
+                      "options": [],
+                      "parent_id": 51137485,
+                      "points": null,
+                      "story_id": 51130763,
+                      "text": "Oh, well there&#x27;s a thing for 2027. No embarrassment!<p>Anyhow, bodies + color look awesome. I know nothing about making guitars and barely enough about playing them.<p>Love that this is on a 90s style BBB. I&#x27;ll bookmark to keep checking in.",
+                      "title": null,
+                      "type": "comment",
+                      "url": null
+                    }
+                  ],
+                  "created_at": "2026-12-31T19:18:20.000Z",
+                  "created_at_i": 1798744700,
+                  "id": 51137485,
+                  "options": [],
+                  "parent_id": 51137296,
+                  "points": null,
+                  "story_id": 51130763,
+                  "text": "It&#x27;s embarrassing how much I&#x27;ve been procrastinating on this (I&#x27;ve got my excuses): <a href=\"https:&#x2F;&#x2F;www.tdpri.com&#x2F;threads&#x2F;feeling-the-itch.1210223&#x2F;?post_id=13871721#post-13871721\" rel=\"nofollow\">https:&#x2F;&#x2F;www.tdpri.com&#x2F;threads&#x2F;feeling-the-itch.1210223&#x2F;?post...</a><p>You can also see my last build here: <a href=\"https:&#x2F;&#x2F;www.tdpri.com&#x2F;threads&#x2F;maybe-a-2023-brotherhood-build.1137232&#x2F;page-5#replies\" rel=\"nofollow\">https:&#x2F;&#x2F;www.tdpri.com&#x2F;threads&#x2F;maybe-a-2023-brotherhood-build...</a>",
+                  "title": null,
+                  "type": "comment",
+                  "url": null
+                }
+              ],
+              "created_at": "2026-12-31T19:06:18.000Z",
+              "created_at_i": 1798743978,
+              "id": 51137296,
+              "options": [],
+              "parent_id": 51136027,
+              "points": null,
+              "story_id": 51130763,
+              "text": "Have a place where we can see your progress? Let&#x27;s keep each other accountable!",
+              "title": null,
+              "type": "comment",
+              "url": null
+            }
+          ],
+          "created_at": "2026-12-31T17:40:57.000Z",
+          "created_at_i": 1798738857,
+          "id": 51136027,
+          "options": [],
+          "parent_id": 51132656,
+          "points": null,
+          "story_id": 51130763,
+          "text": "I also need to practice more guitar and finish my new guitar build that&#x27;s sitting there staring at me. I was a 44yo with 2 girls 14 years ago ;) Now I think I&#x27;ve had enough of my corp job. Sounds like you got the right ideas - go for it.",
+          "title": null,
+          "type": "comment",
+          "url": null
+        }
+      ],
+      "created_at": "2026-12-31T13:47:34.000Z",
+      "created_at_i": 1798724854,
+      "id": 51132656,
+      "options": [],
+      "parent_id": 51130763,
+      "points": null,
+      "story_id": 51130763,
+      "text": "Happy New Year everyone!<p>I spent the last 2&#x2F;3 of 2026 trying to dislodge numerous behaviors and rewire and learn new things and ways of living. Life as a 44-yo dad of 2 girls + 20 yrs in corp has been great.<p>But 2026&#x27;s exploratory adventures told me that I should feel better about me, having more fun, try more things, take more risks, and learn and practice how to exist and thrive in challenging moments.<p>So here&#x27;s to 2027. I don&#x27;t have too many specific resolutions (nor am I against the concept). I hope what I said above resonates with some of you, and if so, you&#x27;re discovering ways to explore and push forward.<p>My biggest push: Music. Making it. However it sounds and from whatever weird nook of my brain it comes from. Learning more about it. Designing sounds. I&#x27;m spending time on the thing I grew up doing, still love, and until some months ago, was almost entirely devoid of as a maker.<p>Here&#x27;s my latest in case you want to listen!<p>YT: <a href=\"https:&#x2F;&#x2F;youtu.be&#x2F;fk_j9oZIqkk?si=KXESRZBD-foDBCPg\" rel=\"nofollow\">https:&#x2F;&#x2F;youtu.be&#x2F;fk_j9oZIqkk?si=KXESRZBD-foDBCPg</a>\nSoundcloud: <a href=\"https:&#x2F;&#x2F;on.soundcloud.com&#x2F;2UUKgYJNDz1s7KwBA6\" rel=\"nofollow\">https:&#x2F;&#x2F;on.soundcloud.com&#x2F;2UUKgYJNDz1s7KwBA6</a>",
+      "title": null,
+      "type": "comment",
+      "url": null
+    }
+  ],
+  "created_at": "2026-12-31T10:11:24.000Z",
+  "created_at_i": 1798711884,
+  "id": 51130763,
+  "options": [],
+  "parent_id": null,
+  "points": 632,
+  "story_id": 51130763,
+  "text": "from sympy import nextprime<p>print(nextprime(2017))",
+  "title": "Tell HN: Happy New Year",
+  "type": "story",
+  "url": null
+}

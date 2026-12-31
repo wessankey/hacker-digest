@@ -14,14 +14,10 @@ export class HackerNewsMockProvider implements HackerNewsProvider {
     );
   }
 
+  // There is one fixture discussion, which every mock story borrows.
   async getComments(story: Story): Promise<TCommentItem[]> {
-    const comments = story.kids.reduce<TCommentItem[]>((acc, cur) => {
-      const comment = mockComments[cur.toString()];
-      if (comment) return [...acc, comment];
-      return acc;
-    }, []);
-
-    // Only one mock story has fixture comments. The others borrow them.
-    return comments.length > 0 ? comments : Object.values(mockComments);
+    return mockComments.map((comment) =>
+      comment.depth === 0 ? { ...comment, parent: story.id } : comment,
+    );
   }
 }
