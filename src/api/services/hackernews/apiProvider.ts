@@ -10,6 +10,7 @@ import {
 } from "./types";
 
 const MAX_COMMENTS = 100;
+const ITEM_TIMEOUT_MS = 5000;
 
 export class HackerNewsAPIProvider implements HackerNewsProvider {
   private readonly baseUrl = "https://hacker-news.firebaseio.com/v0/";
@@ -28,28 +29,35 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
       ),
     );
 
+    // An empty home page would hide that every request failed.
+    if (bestStories.length > 0 && bestStories.every((story) => !story)) {
+      throw new Error("Could not load any story from Hacker News");
+    }
+
     return bestStories.filter(
       (story): story is Story => !!story && story.kids.length > 0,
     );
   }
 
   private async fetchStory(id: number): Promise<Story> {
-    const response = await fetch(`${this.baseUrl}/item/${id}.json`);
+    return StorySchema.parse(await this.fetchItem(id));
+  }
+
+  private async fetchItem(id: number) {
+    // The signal also aborts a body that stalls partway.
+    const response = await fetch(`${this.baseUrl}/item/${id}.json`, {
+      signal: AbortSignal.timeout(ITEM_TIMEOUT_MS),
+    });
     if (!response.ok) {
       throw new Error(`Hacker News responded with ${response.status}`);
     }
 
-    return StorySchema.parse(await response.json());
+    return response.json();
   }
 
   async getStory(id: number): Promise<Story | undefined> {
-    const response = await fetch(`${this.baseUrl}/item/${id}.json`);
-    if (!response.ok) {
-      throw new Error(`Hacker News responded with ${response.status}`);
-    }
-
     // An unknown ID is a successful response with a `null` body.
-    const item = await response.json();
+    const item = await this.fetchItem(id);
     if (item?.type !== "story" || item.dead || item.deleted) return undefined;
 
     const story = StorySchema.safeParse(item);

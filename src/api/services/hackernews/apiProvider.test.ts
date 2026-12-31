@@ -84,12 +84,12 @@ describe("HackerNewsAPIProvider.getBestStories", () => {
     return urls;
   }
 
-  let logged: ReturnType<typeof spyOn<Console, "error">>;
+  let consoleError: ReturnType<typeof spyOn<Console, "error">>;
   beforeEach(() => {
-    logged = spyOn(console, "error").mockImplementation(() => {});
+    consoleError = spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
-    logged.mockRestore();
+    consoleError.mockRestore();
   });
 
   const ids = async () => (await provider.getBestStories()).map((s) => s.id);
@@ -101,7 +101,7 @@ describe("HackerNewsAPIProvider.getBestStories", () => {
     stubBestStories([1, 2, 3], { 2: () => Response.json(body) });
 
     expect(await ids()).toEqual([1, 3]);
-    expect(logged).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   test.each<[string, () => Response]>([
@@ -119,7 +119,59 @@ describe("HackerNewsAPIProvider.getBestStories", () => {
     stubBestStories([3, 2, 1], { 2: respond });
 
     expect(await ids()).toEqual([3, 1]);
-    expect(logged).toHaveBeenCalledTimes(1);
+    expect(consoleError).toHaveBeenCalledTimes(1);
+  });
+
+  test("skips a request that stalls until the timeout aborts it", async () => {
+    // Fire the timeout right away instead of after the real delay.
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new Error("timed out")), 10);
+      return controller.signal;
+    });
+    stubBestStories([3, 2, 1]);
+    const respond = globalThis.fetch;
+    globalThis.fetch = ((url: string, init?: RequestInit) => {
+      if (!url.endsWith("/item/2.json")) return respond(url, init);
+      // Never settles unless the signal aborts.
+      return new Promise((_, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      });
+    }) as typeof fetch;
+
+    try {
+      expect(await ids()).toEqual([3, 1]);
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      expect(timeout).toHaveBeenCalledWith(5000);
+    } finally {
+      timeout.mockRestore();
+    }
+  }, 1000);
+
+  test("throws when no story can be loaded", async () => {
+    const down = () => new Response(null, { status: 503 });
+    stubBestStories([1, 2], { 1: down, 2: down });
+
+    await expect(provider.getBestStories()).rejects.toThrow("any story");
+  });
+
+  test("returns nothing when no loaded story has comments", async () => {
+    const quiet = (id: number) => () =>
+      Response.json({ ...story(id), kids: [] });
+    stubBestStories([1, 2, 3], {
+      1: quiet(1),
+      2: () => Response.json(null),
+      3: quiet(3),
+    });
+
+    expect(await ids()).toEqual([]);
+  });
+
+  test("returns nothing for an empty list", async () => {
+    stubBestStories([]);
+
+    expect(await ids()).toEqual([]);
   });
 
   test("considers only the first 16 IDs", async () => {
