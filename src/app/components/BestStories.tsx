@@ -28,7 +28,12 @@ export function BestStories({ stories }: { stories: Story[] }) {
     setSelectedStory(story);
     setLoading(true);
 
-    const result = await fetchCommentSummary(story);
+    let result;
+    try {
+      result = await fetchCommentSummary(story.id);
+    } catch (error) {
+      console.error("Error fetching summary:", error);
+    }
     setLoading(false);
 
     if (!result) {

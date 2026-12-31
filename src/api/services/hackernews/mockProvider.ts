@@ -7,11 +7,21 @@ export class HackerNewsMockProvider implements HackerNewsProvider {
     return bestStoriesMock;
   }
 
+  async getStory(id: number): Promise<Story | undefined> {
+    return bestStoriesMock.find(
+      (story) =>
+        story.id === id && story.type === "story" && story.kids.length > 0,
+    );
+  }
+
   async getComments(story: Story): Promise<TCommentItem[]> {
-    return story.kids.reduce<TCommentItem[]>((acc, cur) => {
+    const comments = story.kids.reduce<TCommentItem[]>((acc, cur) => {
       const comment = mockComments[cur.toString()];
       if (comment) return [...acc, comment];
       return acc;
     }, []);
+
+    // Only one mock story has fixture comments. The others borrow them.
+    return comments.length > 0 ? comments : Object.values(mockComments);
   }
 }
