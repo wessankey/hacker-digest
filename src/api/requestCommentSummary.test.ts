@@ -108,7 +108,15 @@ describe("requestCommentSummary", () => {
     expectNoSummaryGenerated(fakes);
   });
 
-  test("returns a cached summary without asking Hacker News", async () => {
+  test("rejects a story with no comments left to summarize", async () => {
+    const fakes = createFakes();
+    fakes.provider.getComments.mockResolvedValue([]);
+
+    expect(await requestCommentSummary(101, fakes)).toBeUndefined();
+    expectNoSummaryGenerated(fakes);
+  });
+
+  test("returns the existing summary without asking Hacker News", async () => {
     const fakes = createFakes({ cached: summary });
 
     expect(await requestCommentSummary(101, fakes)).toEqual(summary);

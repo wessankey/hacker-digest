@@ -40,5 +40,8 @@ export async function requestCommentSummary(
     return undefined;
   }
 
+  // Every comment may be dead or deleted, which leaves nothing to summarize.
+  if (comments.length === 0) return undefined;
+
   return await summaryService.getSummary(story, comments);
 }

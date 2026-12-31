@@ -47,7 +47,7 @@ describe("HackerNewsAPIProvider.getStory", () => {
     ["a job", { ...item, type: "job", descendants: undefined }],
     ["a poll", { ...item, type: "poll" }],
     ["a dead story", { ...item, dead: true }],
-    ["a deleted story", { id: 101, type: "story", time: 1, deleted: true }],
+    ["a deleted story", { ...item, deleted: true }],
     ["a story without comments", { ...withoutKids, descendants: 0 }],
     ["a story with an empty comment list", { ...item, kids: [] }],
   ])("returns nothing for %s", async (_, body) => {
