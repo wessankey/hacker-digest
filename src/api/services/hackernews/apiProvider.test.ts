@@ -103,6 +103,8 @@ describe("HackerNewsAPIProvider.getComments", () => {
       [4, 51138168, 51137485],
       [0, 51131033, 51130763],
       [1, 51131329, 51131033],
+      // 900000005 is flagged, so only the reply under it is left.
+      [3, 900000006, 900000005],
     ]);
   });
 
@@ -126,6 +128,13 @@ describe("HackerNewsAPIProvider.getComments", () => {
     expect(ids).not.toContain(900000001);
     expect(ids).not.toContain(900000003);
     expect(ids).not.toContain(900000004);
+  });
+
+  test("skips a comment a moderator removed, but not one mentioning it", async () => {
+    const ids = (await getComments()).map(({ id }) => id);
+
+    expect(ids).not.toContain(900000005);
+    expect(ids).toContain(900000006);
   });
 
   test("returns each comment's author and its text without markup", async () => {

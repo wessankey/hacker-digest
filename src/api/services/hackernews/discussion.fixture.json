@@ -6,7 +6,39 @@
       "children": [
         {
           "author": "PetahNZ",
-          "children": [],
+          "children": [
+            {
+              "author": "synthetic_user",
+              "children": [
+                {
+                  "author": "synthetic_user",
+                  "children": [],
+                  "created_at": "2026-12-31T00:00:00.000Z",
+                  "created_at_i": 1798675200,
+                  "id": 900000006,
+                  "options": [],
+                  "parent_id": 900000005,
+                  "points": null,
+                  "story_id": 51130763,
+                  "text": "Synthetic reply saying the comment above shows as \"[flagged]\".",
+                  "title": null,
+                  "type": "comment",
+                  "url": null
+                }
+              ],
+              "created_at": "2026-12-31T00:00:00.000Z",
+              "created_at_i": 1798675200,
+              "id": 900000005,
+              "options": [],
+              "parent_id": 51131329,
+              "points": null,
+              "story_id": 51130763,
+              "text": "[flagged]",
+              "title": null,
+              "type": "comment",
+              "url": null
+            }
+          ],
           "created_at": "2026-12-31T11:18:40.000Z",
           "created_at_i": 1798715920,
           "id": 51131329,

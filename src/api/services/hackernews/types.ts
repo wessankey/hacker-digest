@@ -16,14 +16,7 @@ export const BestStoriesSchema = z.array(z.number());
 
 export type Story = z.infer<typeof StorySchema>;
 
-export type AlgoliaComment = {
-  id: number;
-  author?: string | null;
-  text?: string | null;
-  children: AlgoliaComment[];
-};
-
-const AlgoliaCommentSchema: z.ZodType<AlgoliaComment> = z.object({
+const AlgoliaCommentSchema = z.object({
   id: z.number(),
   author: z.string().nullish(),
   text: z.string().nullish(),
@@ -31,6 +24,8 @@ const AlgoliaCommentSchema: z.ZodType<AlgoliaComment> = z.object({
     return z.array(AlgoliaCommentSchema);
   },
 });
+
+export type AlgoliaComment = z.infer<typeof AlgoliaCommentSchema>;
 
 /** Algolia's item response: the story, with its discussion as a tree. */
 export const AlgoliaItemSchema = z.object({

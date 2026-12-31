@@ -76,8 +76,9 @@ function flatten(
   return comments.flatMap(({ id, author, text, children }) => {
     const replies = flatten(children, id, depth + 1);
     const cleanText = cleanCommentText(text ?? "");
-    // A deleted or empty comment is left out, but not the replies under it.
-    if (!author || !cleanText) return replies;
+    // A deleted, empty or removed comment is left out, but not the replies under
+    // it. A moderator's removal shows only in the text: the author remains.
+    if (!author || !cleanText || cleanText === "[flagged]") return replies;
 
     return [{ id, by: author, text: cleanText, parent, depth }, ...replies];
   });

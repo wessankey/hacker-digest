@@ -139,7 +139,7 @@ describe("requestCommentSummary", () => {
 
       expect(await requestCommentSummary(101, fakes)).toBeUndefined();
       expect(consoleError).toHaveBeenCalledWith(
-        "Error fetching from Hacker News:",
+        "Error fetching the story or its discussion:",
         "network down",
       );
       expectNoSummaryGenerated(fakes);
