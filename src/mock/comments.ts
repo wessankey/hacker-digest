@@ -1,23 +1,33 @@
 import { TCommentItem } from "@/api/services/hackernews/types";
 
-export const mockComments: Record<string, TCommentItem> = {
-  "42342572": {
+/** A discussion in reading order, as `getComments` returns it. */
+export const mockComments: TCommentItem[] = [
+  {
     by: "mpeg",
     id: 42342572,
-    nestedComments: [],
     parent: 42342382,
-    text: 'Very useful! I&#x27;ll refer to it when I forget my UUIDs, I use this site all the time to remember my bitcoin private key [0]<p>[0]: <a href="https:&#x2F;&#x2F;privatekeys.pw&#x2F;keys&#x2F;bitcoin&#x2F;1" rel="nofollow">https:&#x2F;&#x2F;privatekeys.pw&#x2F;keys&#x2F;bitcoin&#x2F;1</a>',
+    depth: 0,
+    text: "Very useful! I'll refer to it when I forget my UUIDs, I use this site all the time to remember my bitcoin private key [0]\n\n[0]: https://privatekeys.pw/keys/bitcoin/1",
   },
-  "42342582": {
+  {
     by: "animal_spirits",
     id: 42342582,
-    parent: 42342382,
+    parent: 42342572,
+    depth: 1,
     text: "Damn, looks like my db has been leaked",
   },
-  "42342595": {
+  {
+    by: "mpeg",
+    id: 42342590,
+    parent: 42342582,
+    depth: 2,
+    text: "Don't worry, mine is in there too.",
+  },
+  {
     by: "swyx",
     id: 42342595,
     parent: 42342382,
-    text: 'my ref notes on UUID for those interested <a href="https:&#x2F;&#x2F;github.com&#x2F;swyxio&#x2F;brain&#x2F;blob&#x2F;master&#x2F;R%20-%20Dev%20Notes&#x2F;uuid%20list.md?plain=1">https:&#x2F;&#x2F;github.com&#x2F;swyxio&#x2F;brain&#x2F;blob&#x2F;master&#x2F;R%20-%20Dev%20No...</a>',
+    depth: 0,
+    text: "my ref notes on UUID for those interested https://github.com/swyxio/brain/blob/master/R%20-%20Dev%20Notes/uuid%20list.md?plain=1",
   },
-};
+];
