@@ -5,10 +5,16 @@ import { prompt as promptSource } from "./prompt";
 
 Handlebars.registerHelper({ json: toPromptJson });
 
-/** The prompt asking the model to summarize a story's discussion. */
-export function buildPrompt(title: string, comments: TCommentItem[]): string {
-  return Handlebars.compile(promptSource)({
+/**
+ * The prompt asking the model to summarize a story's discussion, and how many
+ * comments it holds: a large discussion doesn't fit whole.
+ */
+export function buildPrompt(title: string, comments: TCommentItem[]) {
+  const sent = fitDiscussion(comments);
+  const prompt = Handlebars.compile(promptSource)({
     storyTitle: title,
-    comments: fitDiscussion(comments),
+    comments: sent,
   });
+
+  return { prompt, commentCount: sent.length };
 }

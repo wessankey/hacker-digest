@@ -1,6 +1,6 @@
 import { generateText, Output } from "ai";
-import { createSummary, getSummary } from "../cache";
 import { Story, TCommentItem } from "../hackernews/types";
+import { summaryStore, SummaryStore } from "../storage";
 import { buildPrompt } from "./buildPrompt";
 import {
   CommentSummary,
@@ -8,29 +8,40 @@ import {
   TSummaryService,
 } from "./schema";
 
+const MODEL = "openai/gpt-4o-mini";
+
 export class SummaryService implements TSummaryService {
+  constructor(private readonly store: SummaryStore = summaryStore) {}
+
   async getSummary(story: Story, comments: TCommentItem[]) {
-    const summary = await this.summarizeComments(story.title, comments);
+    const { prompt, commentCount } = buildPrompt(story.title, comments);
+    const summary = await this.generate(prompt);
     if (summary) {
-      await createSummary(story.id, summary);
+      await this.store.saveSummary({
+        storyId: story.id,
+        content: summary,
+        model: MODEL,
+        commentCount,
+      });
       return summary;
     }
   }
 
   async getCachedSummary(storyId: number): Promise<CommentSummary | undefined> {
-    const cachedSummary = await getSummary(storyId);
-    if (cachedSummary) return cachedSummary;
+    return this.store.getSummary(storyId);
   }
 
   async summarizeComments(
     title: string,
     comments: TCommentItem[],
   ): Promise<CommentSummary | undefined> {
-    const prompt = buildPrompt(title, comments);
+    return this.generate(buildPrompt(title, comments).prompt);
+  }
 
+  private async generate(prompt: string): Promise<CommentSummary | undefined> {
     try {
       const { output } = await generateText({
-        model: "openai/gpt-4o-mini",
+        model: MODEL,
         instructions:
           "You are a helpful assistant that summarizes comments from a Hacker News story.",
         prompt: prompt,

@@ -1,8 +1,8 @@
 # Hacker Digest
 
-Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its comment thread: a short summary, the overall sentiment, and key insights. Summaries are cached in Firestore, so each story is only summarized once.
+Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, the overall sentiment, and key insights. Summaries are stored in Postgres, so each story is only summarized once.
 
-Built with Next.js 16, React 19, Tailwind CSS 4 and the AI SDK (through Vercel AI Gateway). Deployed on Vercel.
+Built with Next.js 16, React 19, Tailwind CSS 4, the AI SDK (through Vercel AI Gateway) and Neon Postgres with Drizzle ORM. Deployed on Vercel.
 
 ## Prerequisites
 
@@ -30,7 +30,53 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Set `ENVIRONMENT=development` to run in **mock mode**, which uses fixture data in `src/mock/` for stories and summaries and makes no LLM calls. The Firebase variables still need to be set in mock mode.
+Set `ENVIRONMENT=development` to run in **mock mode**, which uses fixture data in `src/mock/` for stories and summaries and makes no LLM calls. It needs no database or other credentials.
+
+## Database
+
+Summaries live in [Neon](https://neon.tech) Postgres, installed through the Vercel Marketplace. The project uses two separate databases:
+
+| Database | Vercel environments  |
+| -------- | -------------------- |
+| First    | Production only      |
+| Second   | Preview, Development |
+
+This separation is what keeps preview deployments and local runs away from production data, so never connect one database to both groups. Both provide `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED` (direct, used for migrations).
+
+The schema is in `src/api/services/storage/schema.ts`. To change it, edit that file, run `bun run db:generate` (no database needed) and commit the SQL it writes to `drizzle/`.
+
+Vercel builds with `bun run build:vercel` (set in `vercel.json`), which applies pending migrations before `next build`. A failed migration stops the deployment. All previews share one database, so a migration on one branch affects the others. A migration older than one already applied (branches deployed or merged out of order) would be skipped, so that fails the deployment too. To apply migrations to your development database yourself, run `bun run db:migrate`.
+
+### Recovering from a skipped migration
+
+The deployment fails with `Not applied to this database: <names>`. If an applied migration file was edited, restore it. Otherwise it was skipped. Don't use `drizzle-kit drop`, which can lose the change or repeat one.
+
+**Branch not merged yet:** merge the base branch first, resolving `schema.ts` to keep both sides' changes, then replace `drizzle/` with the base's version and generate one new migration:
+
+```bash
+git fetch && git merge origin/main   # conflicts in drizzle/ are replaced next
+rm -rf drizzle && git checkout origin/main -- drizzle
+bun run db:generate
+```
+
+Add back any hand-written SQL, then commit.
+
+**Already merged:** keep the migration, and make it run again safely:
+
+1. In each named `.sql` file, make every statement safe to repeat (`ADD COLUMN IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS`).
+2. In `drizzle/meta/_journal.json`, set its `when` to the current time (`bun -e 'console.log(Date.now())'`).
+3. Run `bun run db:generate`. If it writes a migration, make that safe to repeat too.
+4. Commit and deploy.
+
+If a statement can't be made safe to repeat, or a later migration changed what it created, the database needs a manual repair instead.
+
+**Preview database already ran part of the old version:** the new migration can fail there with `already exists`. Repair it by hand, or reset it (this deletes its summaries) and redeploy:
+
+```sql
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public;
+DROP SCHEMA drizzle CASCADE;
+```
 
 ## Scripts
 
@@ -44,6 +90,9 @@ Set `ENVIRONMENT=development` to run in **mock mode**, which uses fixture data i
 | `bun run format:check` | Check formatting                 |
 | `bun run typecheck`    | TypeScript type check            |
 | `bun run test`         | Run tests with Bun's test runner |
+| `bun run db:generate`  | Generate a migration             |
+| `bun run db:migrate`   | Apply pending migrations         |
+| `bun run build:vercel` | Migrate, then build (on Vercel)  |
 
 ## Deployment
 

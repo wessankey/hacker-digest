@@ -9,16 +9,21 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:vercel": "bun run db:migrate && bun run build",
     "start": "next start",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun scripts/migrate.ts"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",
+    "@neondatabase/serverless": "^1.2.2",
     "ai": "^7.1.15",
+    "drizzle-orm": "^0.45.4",
     "firebase-admin": "^14.7.0",
     "handlebars": "^4.7.10",
     "html-entities": "^2.6.0",
@@ -30,11 +35,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "eslint-config-prettier": "^10.2.0",

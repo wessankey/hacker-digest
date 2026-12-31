@@ -34,7 +34,7 @@ const sent = ({ id, parent }: TCommentItem) =>
 
 describe("buildPrompt", () => {
   test("includes the story title and each comment's ID and parent", () => {
-    const prompt = buildPrompt("A story", [comment(2000, 1000, 1)]);
+    const { prompt } = buildPrompt("A story", [comment(2000, 1000, 1)]);
 
     expect(prompt).toContain("<story_title>\nA story\n</story_title>");
     expect(prompt).toContain('"id": 2000,\n  "parent": 1000,\n  "by": "a",');
@@ -42,7 +42,7 @@ describe("buildPrompt", () => {
 
   test("keeps a large discussion of about 56k tokens whole", () => {
     const comments = discussion(30, 16, 10);
-    const prompt = buildPrompt("A story", comments);
+    const { prompt } = buildPrompt("A story", comments);
 
     expect(comments).toHaveLength(56);
     for (const item of comments) expect(prompt).toContain(sent(item));
@@ -50,7 +50,7 @@ describe("buildPrompt", () => {
 
   test("cuts an oversized discussion to 100k tokens, deepest replies first", () => {
     const comments = discussion(60, 40, 30);
-    const prompt = buildPrompt("A story", comments);
+    const { prompt } = buildPrompt("A story", comments);
 
     const kept = comments.filter(({ depth }) => depth < 2);
     const dropped = comments.filter(({ depth }) => depth === 2);
