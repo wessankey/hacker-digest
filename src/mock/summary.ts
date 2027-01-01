@@ -2,17 +2,32 @@ import { CommentSummary } from "@/api/services/summary/schema";
 
 export const commentSummary: CommentSummary = {
   summary: [
-    `The discussion revolves around Google's announcement of their Willow quantum chip, with commenters debating its significance and implications. There's considerable skepticism about Google's claims, particularly regarding the "septillion years" benchmark comparison and quantum supremacy claims. Many commenters question the practical applications of the technology, while others focus on the technical achievement of error correction improvements. The conversation also touches on philosophical implications regarding multiverse theory, with several commenters expressing skepticism about these theoretical connections. There's notable discussion about the benchmark methodology and whether random circuit sampling (RCS) is a meaningful measure of quantum computing progress`,
-    `The discussion revolves around Google's announcement of their Willow quantum chip, with commenters debating its significance and implications. There's considerable skepticism about Google's claims, particularly regarding the "septillion years" benchmark comparison and quantum supremacy claims. Many commenters question the practical applications of the technology, while others focus on the technical achievement of error correction improvements. The conversation also touches on philosophical implications regarding multiverse theory, with several commenters expressing skepticism about these theoretical connections. There's notable discussion about the benchmark methodology and whether random circuit sampling (RCS) is a meaningful measure of quantum computing progress.`,
+    "Commenters react to a website that lists every UUID, mostly with jokes. The running gag is that such a site is a handy place to look up your own identifiers and private keys, since all of them are in there.",
+    "Alongside the jokes, one commenter shares their own reference notes on UUIDs for readers who want to learn more about the formats.",
   ],
-
   keyInsights: [
-    "The chip's ability to reduce errors as it scales up (getting 'exponentially better as they get bigger') represents a significant breakthrough in quantum error correction, potentially solving a major roadblock in quantum computing development",
-    "There's significant skepticism about Google's benchmark claims, with several experts pointing out that the random circuit sampling (RCS) benchmark may not translate to practical quantum computing applications",
-    "The announcement has sparked debate about the relationship between quantum computing and the multiverse theory, with many commenters questioning the scientific validity of connecting these concepts",
-    "There are concerns about the implications for current cryptography systems, though some argue that the focus on cryptography breaking is overshadowing more meaningful potential applications in materials science and medicine",
+    {
+      text: "A site that lists every possible value invites the joke that it can be used to remember your own UUIDs or bitcoin private keys.",
+      commentIds: [42342572, 42342590],
+    },
+    {
+      text: "Reference notes on the different kinds of UUID are available for those who want the details.",
+      commentIds: [42342595],
+    },
   ],
-  sentiment: "neutral",
-  justification:
-    "The sentiment is predominantly skeptical with mixed reactions because: 1) Multiple technical experts express doubt about Google's claims and methodology (e.g., GilKalai's detailed critique), 2) While some commenters acknowledge the technical achievement, especially regarding error correction, there's widespread skepticism about the practical implications and benchmark methodology, 3) Many comments question the multiverse theory connections and marketing language used in the announcement, 4) There are some positive comments about the technical achievement, but they're often tempered with caveats about practical applications.",
+  disagreements: [
+    {
+      question: "Does listing every key mean that yours has been leaked?",
+      sides: [
+        {
+          argument:
+            "Finding your own key on the site means your data has been exposed.",
+        },
+        {
+          argument:
+            "Everyone's key is listed along with every other possible one, so there is nothing to worry about.",
+        },
+      ],
+    },
+  ],
 };

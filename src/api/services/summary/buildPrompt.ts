@@ -6,8 +6,8 @@ import { prompt as promptSource } from "./prompt";
 Handlebars.registerHelper({ json: toPromptJson });
 
 /**
- * The prompt asking the model to summarize a story's discussion, and how many
- * comments it holds: a large discussion doesn't fit whole.
+ * The prompt holding a story's title and discussion, and the IDs of the comments
+ * in it: a large discussion doesn't fit whole.
  */
 export function buildPrompt(title: string, comments: TCommentItem[]) {
   const sent = fitDiscussion(comments);
@@ -16,5 +16,5 @@ export function buildPrompt(title: string, comments: TCommentItem[]) {
     comments: sent,
   });
 
-  return { prompt, commentCount: sent.length };
+  return { prompt, commentIds: sent.map(({ id }) => id) };
 }

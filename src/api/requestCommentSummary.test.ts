@@ -34,9 +34,8 @@ const comments: TCommentItem[] = [
 
 const summary: CommentSummary = {
   summary: ["First.", "Second."],
-  keyInsights: ["One", "Two", "Three"],
-  sentiment: "neutral",
-  justification: "Balanced.",
+  keyInsights: [{ text: "One", commentIds: [201] }],
+  disagreements: [],
 };
 
 function createFakes({ cached }: { cached?: CommentSummary } = {}) {
@@ -50,14 +49,12 @@ function createFakes({ cached }: { cached?: CommentSummary } = {}) {
     summaryService: {
       getCachedSummary: mock(async () => cached),
       getSummary: mock(async () => summary),
-      summarizeComments: mock(async () => summary),
     },
   };
 }
 
 function expectNoSummaryGenerated(fakes: ReturnType<typeof createFakes>) {
   expect(fakes.summaryService.getSummary).not.toHaveBeenCalled();
-  expect(fakes.summaryService.summarizeComments).not.toHaveBeenCalled();
 }
 
 let consoleError: ReturnType<typeof spyOn>;

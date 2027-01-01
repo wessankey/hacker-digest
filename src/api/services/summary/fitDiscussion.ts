@@ -2,14 +2,20 @@ import type { TCommentItem } from "../hackernews/types";
 
 type ModelComment = Pick<TCommentItem, "id" | "parent" | "by" | "text">;
 
-// gpt-4o-mini takes 128k tokens, which must also hold the prompt and summary.
+// Bounds the cost of a summary and the time it takes to write, well within what
+// the model can read.
 const MAX_DISCUSSION_TOKENS = 100_000;
 // The estimate errs high for English prose, but can be too low for text such as
 // Japanese or long hex strings.
 const CHARS_PER_TOKEN = 3;
 
-/** How a comment is written into the prompt, and so what its size is counted on. */
-export const toPromptJson = (value: unknown) => JSON.stringify(value, null, 2);
+/**
+ * How a comment or the title is written into the prompt, and so what its size is
+ * counted on. "<" is escaped so that untrusted text can't close the tags around
+ * it.
+ */
+export const toPromptJson = (value: unknown) =>
+  JSON.stringify(value, null, 2).replace(/</g, "\\u003c");
 
 /**
  * The comments to send to the model, in reading order and within `maxTokens`.
