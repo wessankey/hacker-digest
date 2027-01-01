@@ -81,7 +81,7 @@ describe("commentSummarySchema", () => {
       },
     ],
     [
-      "is in the old format",
+      "is in the first format",
       {
         summary: ["One paragraph."],
         keyInsights: ["One"],

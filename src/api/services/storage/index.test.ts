@@ -28,7 +28,7 @@ const newSummary = (
   ...overrides,
 });
 
-const oldContent = {
+const firstContent = {
   summary: ["An old paragraph."],
   keyInsights: ["An old insight."],
   sentiment: "neutral",
@@ -47,11 +47,11 @@ const wes40Content = {
   ],
 };
 
-/** A row written before the summary format changed. */
+/** A row written in an earlier format, the first one by default. */
 const insertOldRow = (
   database: typeof db,
   storyId: number,
-  content: object = oldContent,
+  content: object = firstContent,
 ) =>
   database.execute(sql`
     INSERT INTO summaries (story_id, content, model, created_at, comment_count)
@@ -131,10 +131,10 @@ describe("summary store", () => {
     );
   });
 
-  describe.each<[string, number, object]>([
-    ["first", 105, oldContent],
-    ["WES-40", 108, wes40Content],
-  ])("given a summary in the %s format", (_, id, content) => {
+  describe.each<[string, number, number, object]>([
+    ["first", 105, 106, firstContent],
+    ["WES-40", 108, 109, wes40Content],
+  ])("given a summary in the %s format", (_, id, replacedId, content) => {
     test("treats it as none", async () => {
       await insertOldRow(db, id, content);
 
@@ -142,7 +142,6 @@ describe("summary store", () => {
     });
 
     test("replaces it, with all of its record", async () => {
-      const replacedId = id + 1;
       await insertOldRow(db, replacedId, content);
 
       await store.saveSummary(newSummary(replacedId));
@@ -191,7 +190,7 @@ describe("summary store", () => {
       () =>
         ({
           select: () => ({
-            from: () => ({ where: async () => [{ content: oldContent }] }),
+            from: () => ({ where: async () => [{ content: firstContent }] }),
           }),
           insert: db.insert.bind(db),
         }) as unknown as typeof db,
@@ -227,7 +226,7 @@ describe("migrations", () => {
       expect(await database.select().from(summaries)).toEqual([
         {
           storyId: 1,
-          content: oldContent as unknown as CommentSummary,
+          content: firstContent as unknown as CommentSummary,
           model: "old/model",
           createdAt: new Date("2026-01-01T00:00:00Z"),
           commentCount: 3,
