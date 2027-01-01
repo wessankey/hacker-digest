@@ -5,7 +5,7 @@ Hacker Digest is a Next.js app that lists the current best Hacker News stories a
 ## Stack
 
 - Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4
-- AI SDK 7 via Vercel AI Gateway (model `google/gemini-4-neon`, set in `src/api/services/summary/model.ts`)
+- AI SDK 7 via Vercel AI Gateway (model set in `src/api/services/summary/model.ts`)
 - Neon Postgres through Drizzle ORM and `@neondatabase/serverless` (server only); tests use PGlite
 - Bun is the package manager. Node 26 is the runtime (`.nvmrc`, `engines`), locally and on Vercel.
 

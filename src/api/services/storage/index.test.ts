@@ -131,20 +131,19 @@ describe("summary store", () => {
     expect(row.createdAt.getTime()).toBeGreaterThan(Date.parse("2026-01-02"));
   });
 
-  test.each([
-    ["a disagreement with one side", 201],
-    ["no paragraphs", 202],
+  test.each<[string, number, CommentSummary]>([
+    [
+      "a disagreement with one side",
+      201,
+      {
+        ...commentSummary,
+        disagreements: [{ question: "Why?", sides: [{ argument: "So." }] }],
+      },
+    ],
+    ["no paragraphs", 202, { ...commentSummary, summary: [] }],
   ])(
     "replaces any summary it can't read, such as one with %s",
-    async (name, id) => {
-      const broken = (
-        name === "no paragraphs"
-          ? { ...commentSummary, summary: [] }
-          : {
-              ...commentSummary,
-              disagreements: [{ question: "Why?", sides: [] }],
-            }
-      ) as CommentSummary;
+    async (_, id, broken) => {
       await store.saveSummary(newSummary(id, { content: broken }));
       expect(await store.getSummary(id)).toBeUndefined();
 

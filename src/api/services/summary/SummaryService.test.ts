@@ -1,3 +1,4 @@
+import { maxDuration } from "@/app/page";
 import { commentSummary } from "@/mock/summary";
 import { customProvider } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
@@ -14,7 +15,7 @@ import type { TCommentItem } from "../hackernews/types";
 import type { NewSummary } from "../storage";
 import { SUMMARY_MODEL } from "./model";
 import type { CommentSummary } from "./schema";
-import { SummaryService } from "./SummaryService";
+import { GENERATION_TIMEOUT_MS, SummaryService } from "./SummaryService";
 
 const story = {
   by: "alice",
@@ -112,8 +113,6 @@ describe("SummaryService", () => {
 
     expect(result).toEqual(answer);
     expect(model.doGenerateCalls).toHaveLength(1);
-    // The call is cut off before the page's time limit.
-    expect(model.doGenerateCalls[0].abortSignal).toBeDefined();
     expect(store.saveSummary).toHaveBeenCalledWith({
       storyId: 101,
       content: answer,
@@ -171,6 +170,74 @@ describe("SummaryService", () => {
     expect(saved.commentCount).toBeGreaterThan(0);
     expect(saved.commentCount).toBeLessThan(oversized.length);
   });
+
+  test("fails when no insight has a reference to a comment it sent", async () => {
+    mockModel({
+      output: {
+        ...answer,
+        keyInsights: [
+          { text: "Invented.", commentIds: [5] },
+          { text: "Unreferenced.", commentIds: [] },
+        ],
+      },
+    });
+    const store = fakeStore();
+
+    const result = await new SummaryService(store).getSummary(story, comments);
+
+    expect(result).toBeUndefined();
+    expect(store.saveSummary).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  test("saves a summary for which the model offered no insights", async () => {
+    mockModel({ output: { ...answer, keyInsights: [] } });
+    const store = fakeStore();
+
+    const result = await new SummaryService(store).getSummary(story, comments);
+
+    expect(result?.keyInsights).toEqual([]);
+    expect(store.saveSummary).toHaveBeenCalledTimes(1);
+  });
+
+  test("gives up on the model before the page's time limit", () => {
+    expect(GENERATION_TIMEOUT_MS).toBeLessThan(maxDuration * 1000);
+  });
+
+  test("saves nothing when the model call times out", async () => {
+    // Fire the timeout right away instead of after the real delay.
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(
+        () => controller.abort(new DOMException("timed out", "TimeoutError")),
+        10,
+      );
+      return controller.signal;
+    });
+    const model = mockModel();
+    // Never settles unless the signal aborts.
+    model.doGenerate = ({ abortSignal }) =>
+      new Promise((_, reject) => {
+        abortSignal?.addEventListener("abort", () =>
+          reject(abortSignal.reason),
+        );
+      });
+    const store = fakeStore();
+
+    try {
+      const service = new SummaryService(store);
+
+      expect(await service.getSummary(story, comments)).toBeUndefined();
+      expect(timeout).toHaveBeenCalledWith(GENERATION_TIMEOUT_MS);
+      expect(store.saveSummary).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalledWith(
+        "Error generating summary:",
+        "timed out",
+      );
+    } finally {
+      timeout.mockRestore();
+    }
+  }, 1000);
 
   test("saves nothing when the model's answer isn't in the format", async () => {
     mockModel({ output: { ...answer, disagreements: undefined } });

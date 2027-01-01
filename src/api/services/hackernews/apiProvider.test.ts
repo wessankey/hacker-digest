@@ -285,6 +285,28 @@ describe("HackerNewsAPIProvider.getComments", () => {
     }
   });
 
+  test("throws when a stalled request is aborted by the timeout", async () => {
+    // Fire the timeout right away instead of after the real delay.
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new Error("timed out")), 10);
+      return controller.signal;
+    });
+    // Never settles unless the signal aborts.
+    globalThis.fetch = ((_: string, init?: RequestInit) =>
+      new Promise((_, reject) => {
+        const signal = init?.signal;
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      })) as typeof fetch;
+
+    try {
+      await expect(provider.getComments(story)).rejects.toThrow("timed out");
+      expect(timeout).toHaveBeenCalledWith(20_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  }, 1000);
+
   test("throws when the request to Algolia fails", async () => {
     stubFetch({ message: "Not Found" }, 404);
 

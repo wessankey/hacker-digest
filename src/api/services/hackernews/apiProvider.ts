@@ -10,6 +10,8 @@ import {
 } from "./types";
 
 const ITEM_TIMEOUT_MS = 5000;
+// Longer than for one item: this response holds the whole discussion.
+const DISCUSSION_TIMEOUT_MS = 20_000;
 
 export class HackerNewsAPIProvider implements HackerNewsProvider {
   private readonly baseUrl = "https://hacker-news.firebaseio.com/v0/";
@@ -73,7 +75,10 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
    * compare counts from the two.
    */
   async getComments(story: Story): Promise<TCommentItem[]> {
-    const response = await fetch(`${this.algoliaUrl}/items/${story.id}`);
+    // The signal also aborts a body that stalls partway.
+    const response = await fetch(`${this.algoliaUrl}/items/${story.id}`, {
+      signal: AbortSignal.timeout(DISCUSSION_TIMEOUT_MS),
+    });
     if (!response.ok) {
       throw new Error(`Algolia responded with ${response.status}`);
     }

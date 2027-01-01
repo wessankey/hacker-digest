@@ -5,15 +5,19 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { CommentSummary, commentSummarySchema } from "../summary/schema";
 import { summaries } from "./schema";
 
-export type NewSummary = {
-  storyId: number;
-  content: CommentSummary;
-  model: string;
-  commentCount: number;
+/** What writing a summary used and cost. Null where unknown. */
+export type SummaryUsage = {
   inputTokens: number | null;
   outputTokens: number | null;
   reasoningTokens: number | null;
   costUsd: string | null;
+};
+
+export type NewSummary = SummaryUsage & {
+  storyId: number;
+  content: CommentSummary;
+  model: string;
+  commentCount: number;
 };
 
 export type SummaryStore = {
@@ -26,6 +30,13 @@ export type SummaryStore = {
   saveSummary: (summary: NewSummary) => Promise<void>;
 };
 
+/** Every column but the key, taken from the row that couldn't be inserted. */
+const replacementColumns = Object.fromEntries(
+  Object.entries(getTableColumns(summaries))
+    .filter(([key]) => key !== "storyId")
+    .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
+);
+
 export function createSummaryStore(
   getDatabase: () => PgDatabase<PgQueryResultHKT>,
 ): SummaryStore {
@@ -37,26 +48,26 @@ export function createSummaryStore(
     return row;
   };
   // The one test of the format, for both reading and replacing.
-  const read = (content: unknown) =>
+  const parseCurrentFormat = (content: unknown) =>
     commentSummarySchema.safeParse(content).data;
 
   return {
     async getSummary(storyId) {
       const row = await findRow(storyId);
-      return row && read(row.content);
+      return row && parseCurrentFormat(row.content);
     },
 
     async saveSummary(summary) {
       try {
         const existing = await findRow(summary.storyId);
-        if (existing && read(existing.content)) return;
+        if (existing && parseCurrentFormat(existing.content)) return;
 
         const insert = getDatabase().insert(summaries).values(summary);
         const written = await (
           existing
             ? insert.onConflictDoUpdate({
                 target: summaries.storyId,
-                set: REPLACEMENT,
+                set: replacementColumns,
                 // Only over the content just rejected, so that a summary saved
                 // in the meantime is never overwritten.
                 setWhere: sql`${summaries.content} = ${JSON.stringify(existing.content)}::jsonb`,
@@ -74,13 +85,6 @@ export function createSummaryStore(
     },
   };
 }
-
-/** Every column but the key, taken from the row that couldn't be inserted. */
-const REPLACEMENT = Object.fromEntries(
-  Object.entries(getTableColumns(summaries))
-    .filter(([key]) => key !== "storyId")
-    .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
-);
 
 let database: PgDatabase<PgQueryResultHKT> | undefined;
 

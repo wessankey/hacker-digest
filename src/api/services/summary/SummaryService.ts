@@ -1,7 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { Story, TCommentItem } from "../hackernews/types";
-import { summaryStore, SummaryStore } from "../storage";
+import { summaryStore, SummaryStore, SummaryUsage } from "../storage";
 import { buildPrompt } from "./buildPrompt";
 import { keepKnownReferences } from "./keepKnownReferences";
 import { SUMMARY_MODEL } from "./model";
@@ -12,9 +12,10 @@ import {
   TSummaryService,
 } from "./schema";
 
-// Before the page's `maxDuration` of 300 seconds, so that the reader gets the
-// error state rather than a dropped request.
-const GENERATION_TIMEOUT_MS = 270_000;
+// Below the page's `maxDuration` of 300 seconds, leaving room to fetch the story
+// (5 s) and discussion (20 s) and to use the database, so that the reader gets
+// the error state rather than a dropped request.
+export const GENERATION_TIMEOUT_MS = 240_000;
 
 // AI Gateway reports the cost in USD as a string. The bounds on the digits keep
 // out values the database can't hold.
@@ -31,6 +32,17 @@ export class SummaryService implements TSummaryService {
     if (!generated) return undefined;
 
     const content = keepKnownReferences(generated.output, commentIds);
+    // Saving this would keep a summary that lost every insight for good.
+    if (
+      generated.output.keyInsights.length > 0 &&
+      content.keyInsights.length === 0
+    ) {
+      console.error(
+        "Error generating summary:",
+        "no key insight references a comment that was sent",
+      );
+      return undefined;
+    }
     await this.store.saveSummary({
       storyId: story.id,
       content,
@@ -58,15 +70,14 @@ export class SummaryService implements TSummaryService {
         finalStep.providerMetadata?.gateway?.cost,
       );
 
-      return {
-        output,
-        usage: {
-          inputTokens: usage.inputTokens ?? null,
-          outputTokens: usage.outputTokens ?? null,
-          reasoningTokens: usage.outputTokenDetails.reasoningTokens ?? null,
-          costUsd: cost.data ?? null,
-        },
+      const record: SummaryUsage = {
+        inputTokens: usage.inputTokens ?? null,
+        outputTokens: usage.outputTokens ?? null,
+        reasoningTokens: usage.outputTokenDetails.reasoningTokens ?? null,
+        costUsd: cost.data ?? null,
       };
+
+      return { output, usage: record };
     } catch (error) {
       if (error instanceof Error) {
         console.error("Error generating summary:", error.message);

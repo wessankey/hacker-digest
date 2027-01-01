@@ -311,8 +311,8 @@ function Disagreements({
             <div key={index} className="mb-4">
               <p className="font-semibold">{question}</p>
               <ul className="list-disc pl-5 mt-2 space-y-2">
-                {sides.map(({ argument }, side) => (
-                  <li key={side}>{argument}</li>
+                {sides.map(({ argument }, sideIndex) => (
+                  <li key={sideIndex}>{argument}</li>
                 ))}
               </ul>
             </div>
@@ -342,6 +342,9 @@ function KeyInsights({
       ) : (
         <div className="mt-6 md:mt-3">
           {isMobile && <p className="text-xl font-bold pb-3">Key Insights</p>}
+          {summary?.keyInsights.length === 0 && (
+            <p>No key insights for this discussion.</p>
+          )}
           <ul className="list-none list-inside space-y-4">
             {summary?.keyInsights?.map(({ text, commentIds }, index) => (
               <li key={index} className="flex items-start gap-3">
@@ -349,14 +352,14 @@ function KeyInsights({
                 <div>
                   <span>{text}</span>
                   <div className="flex flex-wrap gap-x-3">
-                    {commentIds.map((commentId, reference) => (
+                    {commentIds.map((commentId, referenceIndex) => (
                       <a
                         key={commentId}
                         href={`https://news.ycombinator.com/item?id=${commentId}`}
                         target="_blank"
                         className="text-sm text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-500 pt-1 flex items-center gap-1"
                       >
-                        <span>Comment {reference + 1}</span>
+                        <span>Comment {referenceIndex + 1}</span>
                         <SquareArrowOutUpRight className="w-3 h-3 inline-block" />
                       </a>
                     ))}
