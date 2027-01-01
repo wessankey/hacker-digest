@@ -1,6 +1,8 @@
 # Hacker Digest
 
-Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, the overall sentiment, and key insights. Summaries are stored in Postgres, so each story is only summarized once.
+Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, key insights that link to the comments behind them, and the disagreements with what each side argues. Summaries are stored in Postgres, so each story is only summarized once. Each summary is saved with the model that wrote it, its token use and its cost. A summary saved in an earlier format is replaced when its story is next opened.
+
+The model is set in `src/api/services/summary/model.ts`. Changing it affects new summaries only.
 
 Built with Next.js 16, React 19, Tailwind CSS 4, the AI SDK (through Vercel AI Gateway) and Neon Postgres with Drizzle ORM. Deployed on Vercel.
 

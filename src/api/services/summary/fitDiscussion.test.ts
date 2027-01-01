@@ -60,6 +60,14 @@ describe("fitDiscussion", () => {
     expect(fitDiscussion([comment(1, 9, 0)], ROOM_FOR_ONE - 1)).toEqual([]);
   });
 
+  test("counts the size of the text as it is sent, escapes included", () => {
+    // "<" is sent as the six characters of \\u003c, so this takes 21 tokens.
+    const escaped = { ...comment(1, 9, 0), text: "<" };
+
+    expect(fitDiscussion([escaped], ROOM_FOR_ONE)).toEqual([]);
+    expect(fitDiscussion([escaped], 21)).toHaveLength(1);
+  });
+
   test("never keeps a reply deeper than one it dropped, on a sample discussion", async () => {
     globalThis.fetch = (async () =>
       Response.json(discussion)) as unknown as typeof fetch;

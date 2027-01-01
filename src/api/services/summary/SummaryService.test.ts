@@ -1,10 +1,21 @@
+import { maxDuration } from "@/app/page";
 import { commentSummary } from "@/mock/summary";
 import { customProvider } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
 import type { TCommentItem } from "../hackernews/types";
 import type { NewSummary } from "../storage";
-import { SummaryService } from "./SummaryService";
+import { SUMMARY_MODEL } from "./model";
+import type { CommentSummary } from "./schema";
+import { GENERATION_TIMEOUT_MS, SummaryService } from "./SummaryService";
 
 const story = {
   by: "alice",
@@ -27,27 +38,39 @@ const comment = (id: number, text: string): TCommentItem => ({
 
 const comments = [comment(201, "One comment"), comment(202, "Another comment")];
 
-/** Makes the service's model answer with `commentSummary`. */
-function mockModel() {
+const answer: CommentSummary = {
+  summary: ["A paragraph."],
+  keyInsights: [{ text: "A point.", commentIds: [201, 202] }],
+  disagreements: [],
+};
+
+/** Makes the service's model give `output`, with the gateway's metadata. */
+function mockModel({
+  output = answer,
+  gateway = { cost: "0.0045405" },
+}: { output?: unknown; gateway?: Record<string, unknown> | null } = {}) {
   const model = new MockLanguageModelV4({
     doGenerate: async () => ({
-      content: [{ type: "text", text: JSON.stringify(commentSummary) }],
+      content: [{ type: "text", text: JSON.stringify(output) }],
       finishReason: { unified: "stop", raw: undefined },
       usage: {
         inputTokens: {
-          total: 1,
-          noCache: 1,
+          total: 1200,
+          noCache: 1200,
           cacheRead: undefined,
           cacheWrite: undefined,
         },
-        outputTokens: { total: 1, text: 1, reasoning: undefined },
+        outputTokens: { total: 345, text: 45, reasoning: 300 },
       },
+      providerMetadata: gateway
+        ? ({ gateway } as Record<string, Record<string, string>>)
+        : undefined,
       warnings: [],
     }),
   });
   // Resolves the gateway model string to the mock, so nothing leaves the test.
   globalThis.AI_SDK_DEFAULT_PROVIDER = customProvider({
-    languageModels: { "openai/gpt-4o-mini": model },
+    languageModels: { [SUMMARY_MODEL]: model },
   });
   return model;
 }
@@ -57,7 +80,14 @@ const fakeStore = () => ({
   saveSummary: mock(async (saved: NewSummary) => void saved),
 });
 
+let consoleError: ReturnType<typeof spyOn>;
+
+beforeEach(() => {
+  consoleError = spyOn(console, "error").mockImplementation(() => {});
+});
+
 afterEach(() => {
+  consoleError.mockRestore();
   globalThis.AI_SDK_DEFAULT_PROVIDER = undefined;
 });
 
@@ -75,35 +105,148 @@ describe("SummaryService", () => {
     expect(await service.getCachedSummary(102)).toBeUndefined();
   });
 
-  test("saves the model it called and the number of comments it sent", async () => {
+  test("saves the summary with its model, comment count, tokens and cost", async () => {
     const model = mockModel();
     const store = fakeStore();
 
-    await new SummaryService(store).getSummary(story, comments);
+    const result = await new SummaryService(store).getSummary(story, comments);
 
+    expect(result).toEqual(answer);
     expect(model.doGenerateCalls).toHaveLength(1);
     expect(store.saveSummary).toHaveBeenCalledWith({
       storyId: 101,
-      content: commentSummary,
-      model: "openai/gpt-4o-mini",
+      content: answer,
+      model: SUMMARY_MODEL,
       commentCount: 2,
+      inputTokens: 1200,
+      outputTokens: 345,
+      reasoningTokens: 300,
+      costUsd: "0.0045405",
     });
   });
 
-  test("counts only the comments that fit in the prompt", async () => {
-    const model = mockModel();
+  test.each([
+    ["no gateway metadata", null],
+    ["no cost", {}],
+    ["a number for the cost", { cost: 0.01 }],
+    ["an empty cost", { cost: "" }],
+    ["a cost that isn't a number", { cost: "free" }],
+    ["a negative cost", { cost: "-1" }],
+    ["an absurdly large cost", { cost: "1e999999" }],
+  ])("saves a null cost given %s", async (_, gateway) => {
+    mockModel({ gateway });
     const store = fakeStore();
+
+    const result = await new SummaryService(store).getSummary(story, comments);
+
+    expect(result).toEqual(answer);
+    expect(store.saveSummary.mock.calls[0][0].costUsd).toBeNull();
+  });
+
+  test("saves and returns only references to comments it sent", async () => {
     // About 1,000 tokens each, so that only some fit within the limit.
     const oversized = Array.from({ length: 150 }, (_, i) =>
       comment(1000 + i, "x".repeat(2938)),
     );
+    mockModel({
+      output: {
+        ...answer,
+        keyInsights: [
+          // 1149 was fetched but doesn't fit, and 5 doesn't exist.
+          { text: "Kept.", commentIds: [1000, 1149, 5, 1000] },
+          { text: "Dropped.", commentIds: [1149] },
+        ],
+      },
+    });
+    const store = fakeStore();
 
-    await new SummaryService(store).getSummary(story, oversized);
+    const result = await new SummaryService(store).getSummary(story, oversized);
 
-    const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
-    const sent = prompt.match(/\\"id\\":/g)?.length ?? 0;
-    expect(sent).toBeGreaterThan(0);
-    expect(sent).toBeLessThan(oversized.length);
-    expect(store.saveSummary.mock.calls[0][0].commentCount).toBe(sent);
+    const saved = store.saveSummary.mock.calls[0][0];
+    expect(saved.content.keyInsights).toEqual([
+      { text: "Kept.", commentIds: [1000] },
+    ]);
+    expect(result).toBe(saved.content);
+    expect(saved.commentCount).toBeGreaterThan(0);
+    expect(saved.commentCount).toBeLessThan(oversized.length);
+  });
+
+  test("fails when no insight has a reference to a comment it sent", async () => {
+    mockModel({
+      output: {
+        ...answer,
+        keyInsights: [
+          { text: "Invented.", commentIds: [5] },
+          { text: "Unreferenced.", commentIds: [] },
+        ],
+      },
+    });
+    const store = fakeStore();
+
+    const result = await new SummaryService(store).getSummary(story, comments);
+
+    expect(result).toBeUndefined();
+    expect(store.saveSummary).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  test("saves a summary for which the model offered no insights", async () => {
+    mockModel({ output: { ...answer, keyInsights: [] } });
+    const store = fakeStore();
+
+    const result = await new SummaryService(store).getSummary(story, comments);
+
+    expect(result?.keyInsights).toEqual([]);
+    expect(store.saveSummary).toHaveBeenCalledTimes(1);
+  });
+
+  test("gives up on the model before the page's time limit", () => {
+    expect(GENERATION_TIMEOUT_MS).toBeLessThan(maxDuration * 1000);
+  });
+
+  test("saves nothing when the model call times out", async () => {
+    // Fire the timeout right away instead of after the real delay.
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(
+        () => controller.abort(new DOMException("timed out", "TimeoutError")),
+        10,
+      );
+      return controller.signal;
+    });
+    const model = mockModel();
+    // Never settles unless the signal aborts.
+    model.doGenerate = ({ abortSignal }) =>
+      new Promise((_, reject) => {
+        abortSignal?.addEventListener("abort", () =>
+          reject(abortSignal.reason),
+        );
+      });
+    const store = fakeStore();
+
+    try {
+      const service = new SummaryService(store);
+
+      expect(await service.getSummary(story, comments)).toBeUndefined();
+      expect(timeout).toHaveBeenCalledWith(GENERATION_TIMEOUT_MS);
+      expect(store.saveSummary).not.toHaveBeenCalled();
+      expect(consoleError).toHaveBeenCalledWith(
+        "Error generating summary:",
+        "timed out",
+      );
+    } finally {
+      timeout.mockRestore();
+    }
+  }, 1000);
+
+  test("saves nothing when the model's answer isn't in the format", async () => {
+    mockModel({ output: { ...answer, disagreements: undefined } });
+    const store = fakeStore();
+
+    const result = await new SummaryService(store).getSummary(story, comments);
+
+    expect(result).toBeUndefined();
+    expect(store.saveSummary).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalled();
   });
 });

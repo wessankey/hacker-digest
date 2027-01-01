@@ -217,7 +217,7 @@ function SummaryDetail({
         <Summary summary={summary} isLoading={isLoading} />
         <div className="border-b border-gray-300 mt-6" />
 
-        <Sentiment summary={summary} isLoading={isLoading} />
+        <Disagreements summary={summary} isLoading={isLoading} />
         <div className="border-b border-gray-300 mt-6" />
 
         <KeyInsights summary={summary} isLoading={isLoading} />
@@ -232,7 +232,7 @@ function SummaryDetail({
           <TabGroup>
             <TabList className="flex gap-4 w-full border-t border-b py-3 border-gray-300 dark:border-gray-700">
               <SummaryDetailTab label="Summary" />
-              <SummaryDetailTab label="Sentiment" />
+              <SummaryDetailTab label="Disagreements" />
               <SummaryDetailTab label="Key Insights" />
             </TabList>
             <TabPanels className="md:h-78 overflow-y-auto">
@@ -240,8 +240,8 @@ function SummaryDetail({
                 <Summary summary={summary} isLoading={isLoading} />
               </TabPanel>
 
-              <TabPanel key="sentiment" className="rounded-xl px-3">
-                <Sentiment summary={summary} isLoading={isLoading} />
+              <TabPanel key="disagreements" className="rounded-xl px-3">
+                <Disagreements summary={summary} isLoading={isLoading} />
               </TabPanel>
 
               <TabPanel key="insights" className="rounded-xl px-3">
@@ -285,7 +285,7 @@ function Summary({
   );
 }
 
-function Sentiment({
+function Disagreements({
   summary,
   isLoading,
 }: {
@@ -294,44 +294,29 @@ function Sentiment({
 }) {
   const screenSize = useScreenSize();
   const isMobile = screenSize === "xs" || screenSize === "sm";
+
   return (
     <>
-      {isLoading && !summary?.sentiment ? (
+      {isLoading && !summary?.disagreements ? (
         <div className="mt-6">
           <LoadingSkeleton />
         </div>
       ) : (
-        <div>
-          <div className="w-[20rem]">
-            {isMobile && <p className="text-xl font-bold pt-3">Sentiment</p>}
-            <div className="rounded-full overflow-hidden relative h-8 mt-6">
-              <div className="flex inset-0 absolute">
-                <div className="flex-1 bg-red-500"></div>
-                <div className="flex-1 bg-yellow-500"></div>
-                <div className="flex-1 bg-green-700"></div>
-              </div>
-
-              <div
-                className={`absolute top-0 bottom-0 w-4 bg-white border-4 border-gray-800 rounded-full ${
-                  summary?.sentiment === "positive"
-                    ? "right-[12.67%]"
-                    : summary?.sentiment === "neutral"
-                      ? "left-[48.5%]"
-                      : "left-[16.67%]"
-                }`}
-              ></div>
+        <div className="mt-6 md:mt-3">
+          {isMobile && <p className="text-xl font-bold pb-3">Disagreements</p>}
+          {summary?.disagreements.length === 0 && (
+            <p>No notable disagreements in this discussion.</p>
+          )}
+          {summary?.disagreements.map(({ question, sides }, index) => (
+            <div key={index} className="mb-4">
+              <p className="font-semibold">{question}</p>
+              <ul className="list-disc pl-5 mt-2 space-y-2">
+                {sides.map(({ argument }, sideIndex) => (
+                  <li key={sideIndex}>{argument}</li>
+                ))}
+              </ul>
             </div>
-
-            <div className="flex justify-between mt-2 text-sm font-medium">
-              <span className={"text-gray-400"}>Negative</span>
-              <span className={"text-gray-400"}>Neutral</span>
-              <span className={"text-gray-400"}>Positive</span>
-            </div>
-          </div>
-
-          <div className="mt-6 md:mt-3">
-            <p className="mt-4">{summary?.justification}</p>
-          </div>
+          ))}
         </div>
       )}
     </>
@@ -357,11 +342,29 @@ function KeyInsights({
       ) : (
         <div className="mt-6 md:mt-3">
           {isMobile && <p className="text-xl font-bold pb-3">Key Insights</p>}
+          {summary?.keyInsights.length === 0 && (
+            <p>No key insights for this discussion.</p>
+          )}
           <ul className="list-none list-inside space-y-4">
-            {summary?.keyInsights?.map((insight) => (
-              <li key={insight} className="flex items-start gap-3">
+            {summary?.keyInsights?.map(({ text, commentIds }, index) => (
+              <li key={index} className="flex items-start gap-3">
                 <Lightbulb className="w-5 h-5 text-amber-500 mt-1 shrink-0" />
-                <span>{insight}</span>
+                <div>
+                  <span>{text}</span>
+                  <div className="flex flex-wrap gap-x-3">
+                    {commentIds.map((commentId, referenceIndex) => (
+                      <a
+                        key={commentId}
+                        href={`https://news.ycombinator.com/item?id=${commentId}`}
+                        target="_blank"
+                        className="text-sm text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-500 pt-1 flex items-center gap-1"
+                      >
+                        <span>Comment {referenceIndex + 1}</span>
+                        <SquareArrowOutUpRight className="w-3 h-3 inline-block" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
               </li>
             ))}
           </ul>

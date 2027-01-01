@@ -1,7 +1,9 @@
 import { createProvider } from "@/api/services/hackernews";
 import { BestStories } from "./components/BestStories";
 
-export const maxDuration = 30;
+// The AI call has to give up first: see GENERATION_TIMEOUT_MS in
+// src/api/services/summary/SummaryService.ts.
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 export default async function Home() {

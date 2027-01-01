@@ -8,6 +8,13 @@
       "when": 1798754944277,
       "tag": "0000_create_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798814389927,
+      "tag": "0001_add_summary_usage",
+      "breakpoints": true
     }
   ]
 }
