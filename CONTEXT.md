@@ -33,8 +33,16 @@ A notable point made in a discussion, traceable to the comments that made it.
 _Avoid_: Takeaway, highlight
 
 **Disagreement**:
-A question on which commenters hold competing views, described by what each side argues.
-_Avoid_: Sentiment, controversy
+A question on which commenters hold competing views, described by what each side argues. Each side has a short name and is traceable to the comments that argue it.
+_Avoid_: Controversy, debate
+
+**Sentiment**:
+The overall tone of a whole discussion: positive, neutral or negative, with a short reason. It says how commenters feel, whereas a disagreement says what they argue about.
+_Avoid_: Mood, score (the points a story has)
+
+**Paraphrase**:
+One line restating what a single comment says. Only comments referenced by a key insight or a disagreement have one.
+_Avoid_: Quote, excerpt
 
 **Outdated**:
 Describes a summary whose discussion has since grown enough that the summary may no longer represent it. Age alone does not make a summary outdated.

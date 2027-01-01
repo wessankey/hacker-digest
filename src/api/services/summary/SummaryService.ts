@@ -43,6 +43,16 @@ export class SummaryService implements TSummaryService {
       );
       return undefined;
     }
+    // The rest of the summary stands without them, so it is still saved.
+    if (
+      generated.output.disagreements.length > 0 &&
+      content.disagreements.length === 0
+    ) {
+      console.warn(
+        "Every disagreement was dropped for lack of known references:",
+        story.id,
+      );
+    }
     await this.store.saveSummary({
       storyId: story.id,
       content,

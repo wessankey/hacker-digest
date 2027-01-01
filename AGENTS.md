@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Hacker Digest is a Next.js app that lists the current best Hacker News stories and, on demand, uses an LLM to summarize each story's discussion (summary, key insights with comment references, disagreements). Summaries are stored in Postgres.
+Hacker Digest is a Next.js app that lists the current best Hacker News stories and, on demand, uses an LLM to summarize each story's discussion (summary, sentiment, key insights and named disagreement sides with comment references, a paraphrase of each referenced comment). Summaries are stored in Postgres.
 
 ## Stack
 
