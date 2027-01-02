@@ -4,7 +4,7 @@ import { runInNewProcess } from "@/test/runInNewProcess";
 import { describe, expect, test } from "bun:test";
 
 describe("mock mode", () => {
-  test("opens a summary with no database or Firebase variables set", () => {
+  test("opens a summary with no database, secret or Firebase variables set", () => {
     const script = `
       const { fetchCommentSummary } = await import("./src/api/commentSummary");
       const summary = await fetchCommentSummary(${bestStoriesMock[0].id});
@@ -14,6 +14,9 @@ describe("mock mode", () => {
     const result = runInNewProcess(script, { ENVIRONMENT: "development" });
 
     expect(result.exitCode, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual(commentSummary);
+    expect(JSON.parse(result.stdout)).toEqual({
+      status: "summary",
+      summary: commentSummary,
+    });
   });
 });

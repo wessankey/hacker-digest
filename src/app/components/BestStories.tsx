@@ -1,7 +1,10 @@
 "use client";
 
 import { Story } from "@/api/services/hackernews/types";
-import { CommentSummary } from "@/api/services/summary/schema";
+import type {
+  CommentSummary,
+  UnavailableReason,
+} from "@/api/services/summary/schema";
 import { useScreenSize } from "@/hooks/useScreenSize";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import {
@@ -13,6 +16,7 @@ import {
   SquareArrowOutUpRight,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { LimitMessage } from "./LimitMessage";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 import { Modal } from "./Modal";
 import { fetchCommentSummary } from "@/api/commentSummary";
@@ -21,13 +25,15 @@ export function BestStories({ stories }: { stories: Story[] }) {
   const [selectedStory, setSelectedStory] = useState<Story | null>(null);
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState<CommentSummary | null>(null);
-  const [error, setError] = useState(false);
+  const [unavailable, setUnavailable] = useState<UnavailableReason | null>(
+    null,
+  );
   const latestRequest = useRef(0);
 
   const handleSelectStory = async (story: Story) => {
     const request = ++latestRequest.current;
     setSummary(null);
-    setError(false);
+    setUnavailable(null);
     setSelectedStory(story);
     setLoading(true);
 
@@ -41,10 +47,10 @@ export function BestStories({ stories }: { stories: Story[] }) {
     if (request !== latestRequest.current) return;
     setLoading(false);
 
-    if (!result) {
-      setError(true);
+    if (result?.status === "summary") {
+      setSummary(result.summary);
     } else {
-      setSummary(result);
+      setUnavailable(result?.reason ?? "failure");
     }
   };
 
@@ -52,7 +58,7 @@ export function BestStories({ stories }: { stories: Story[] }) {
     latestRequest.current++;
     setSelectedStory(null);
     setSummary(null);
-    setError(false);
+    setUnavailable(null);
   };
 
   return (
@@ -69,7 +75,7 @@ export function BestStories({ stories }: { stories: Story[] }) {
 
       {selectedStory && (
         <Modal isOpen={!!selectedStory} onClose={handleClose}>
-          {!error && (
+          {!unavailable && (
             <SummaryBody
               summary={summary}
               isLoading={loading}
@@ -78,7 +84,11 @@ export function BestStories({ stories }: { stories: Story[] }) {
             />
           )}
 
-          {error && (
+          {unavailable && unavailable !== "failure" && (
+            <LimitMessage reason={unavailable} onClose={handleClose} />
+          )}
+
+          {unavailable === "failure" && (
             <ErrorMessage
               onRetry={() => handleSelectStory(selectedStory)}
               onClose={handleClose}

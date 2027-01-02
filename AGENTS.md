@@ -16,7 +16,8 @@ Hacker Digest is a Next.js app that lists the current best Hacker News stories a
 - `src/api/requestCommentSummary.ts`: validates the story ID and produces the summary; `commentSummary.ts` should export only the action
 - `src/api/services/hackernews/`: HN API provider and mock provider
 - `src/api/services/summary/`: LLM summary service, model, prompt (Handlebars), Zod schema, comment reference filter, mock service
-- `src/api/services/storage/`: table definition and Postgres read/write for summaries
+- `src/api/services/limits/`: daily spending cap and visitor limit, checked before each AI call; visitor identity (hashed IP address)
+- `src/api/services/storage/`: table definitions and Postgres read/write for summaries and daily usage
 - `src/api/services/cache/`: old Firestore code, no longer imported (WES-49 removes it)
 - `drizzle/`: generated migrations, committed; `scripts/migrate.ts` applies them
 - `src/mock/`: fixture data for mock mode
@@ -47,6 +48,7 @@ See `.env.example`. Real values come from Vercel: `vercel env pull .env.local`.
 
 - `ENVIRONMENT=development` turns on mock mode: mock HN data and mock summaries, no LLM calls.
 - The database connects on the first query, so mock mode, tests and `bun run build` need no credentials. Keep it that way.
+- New summaries need `VISITOR_ID_SECRET`. Without it, or if the limits can't be checked for any other reason, no AI call is made. Mock mode has no limits.
 - Production has its own database; Preview and Development share another.
 - On Vercel the AI Gateway authenticates with OIDC. Locally, set `AI_GATEWAY_API_KEY`.
 
@@ -55,6 +57,8 @@ See `.env.example`. Real values come from Vercel: `vercel env pull .env.local`.
 - Pass AI SDK models as AI Gateway strings (`"provider/model"`). Don't add provider packages such as `@ai-sdk/openai`.
 - Don't change the model, prompt or summary schema unless the task explicitly asks for it. They define the app's output.
 - Read the bundled docs before writing framework code: `node_modules/next/dist/docs/` for Next.js and `node_modules/ai/docs/` for the AI SDK. Both changed a lot from older versions.
+- Every AI call goes through `SummaryLimits.admit()` first. Reading a saved summary is never limited.
+- Never store or log a visitor's IP address.
 - Prettier formats everything (default config). A Claude Code hook formats files after each edit.
 - Dependency updates arrive through Renovate PRs (`renovate.json`).
 

@@ -1,7 +1,8 @@
 import type { HackerNewsProvider } from "./services/hackernews/types";
-import type {
-  CommentSummary,
-  TSummaryService,
+import {
+  type SummaryResult,
+  type TSummaryService,
+  unavailable,
 } from "./services/summary/schema";
 
 type Dependencies = {
@@ -16,22 +17,23 @@ type Dependencies = {
 export async function requestCommentSummary(
   storyId: unknown,
   { provider, summaryService }: Dependencies,
-): Promise<CommentSummary | undefined> {
+): Promise<SummaryResult> {
   if (
     typeof storyId !== "number" ||
     !Number.isSafeInteger(storyId) ||
     storyId <= 0
   ) {
-    return undefined;
+    return unavailable("failure");
   }
 
+  // A saved summary is returned as it is, before and whatever the limits say.
   const cachedSummary = await summaryService.getCachedSummary(storyId);
-  if (cachedSummary) return cachedSummary;
+  if (cachedSummary) return { status: "summary", summary: cachedSummary };
 
   let story, comments;
   try {
     story = await provider.getStory(storyId);
-    if (!story) return undefined;
+    if (!story) return unavailable("failure");
     comments = await provider.getComments(story);
   } catch (error) {
     if (error instanceof Error) {
@@ -40,11 +42,11 @@ export async function requestCommentSummary(
         error.message,
       );
     }
-    return undefined;
+    return unavailable("failure");
   }
 
   // Every comment may be dead or deleted, which leaves nothing to summarize.
-  if (comments.length === 0) return undefined;
+  if (comments.length === 0) return unavailable("failure");
 
   return await summaryService.getSummary(story, comments);
 }

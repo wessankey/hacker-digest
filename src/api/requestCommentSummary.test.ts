@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 import { requestCommentSummary } from "./requestCommentSummary";
 import type { Story, TCommentItem } from "./services/hackernews/types";
-import type { CommentSummary } from "./services/summary/schema";
+import type { CommentSummary, SummaryResult } from "./services/summary/schema";
 
 const story: Story = {
   by: "alice",
@@ -40,6 +40,9 @@ const summary: CommentSummary = {
   commentParaphrases: [{ commentId: 201, paraphrase: "Says one." }],
 };
 
+const found: SummaryResult = { status: "summary", summary };
+const failure: SummaryResult = { status: "unavailable", reason: "failure" };
+
 function createFakes({ cached }: { cached?: CommentSummary } = {}) {
   return {
     provider: {
@@ -50,7 +53,7 @@ function createFakes({ cached }: { cached?: CommentSummary } = {}) {
     },
     summaryService: {
       getCachedSummary: mock(async () => cached),
-      getSummary: mock(async () => summary),
+      getSummary: mock(async (): Promise<SummaryResult> => found),
     },
   };
 }
@@ -73,7 +76,7 @@ describe("requestCommentSummary", () => {
   test("summarizes the story and comments that the provider returns", async () => {
     const fakes = createFakes();
 
-    expect(await requestCommentSummary(101, fakes)).toEqual(summary);
+    expect(await requestCommentSummary(101, fakes)).toEqual(found);
     expect(fakes.provider.getStory).toHaveBeenCalledWith(101);
     expect(fakes.provider.getComments).toHaveBeenCalledWith(story);
     // getSummary saves under the ID of the story it is given.
@@ -99,7 +102,7 @@ describe("requestCommentSummary", () => {
   ])("rejects an ID that is %s", async (_, storyId) => {
     const fakes = createFakes();
 
-    expect(await requestCommentSummary(storyId, fakes)).toBeUndefined();
+    expect(await requestCommentSummary(storyId, fakes)).toEqual(failure);
     expect(fakes.summaryService.getCachedSummary).not.toHaveBeenCalled();
     expect(fakes.provider.getStory).not.toHaveBeenCalled();
     expectNoSummaryGenerated(fakes);
@@ -108,7 +111,7 @@ describe("requestCommentSummary", () => {
   test("rejects an ID the provider has no story for", async () => {
     const fakes = createFakes();
 
-    expect(await requestCommentSummary(999, fakes)).toBeUndefined();
+    expect(await requestCommentSummary(999, fakes)).toEqual(failure);
     expect(fakes.provider.getComments).not.toHaveBeenCalled();
     expectNoSummaryGenerated(fakes);
   });
@@ -117,18 +120,29 @@ describe("requestCommentSummary", () => {
     const fakes = createFakes();
     fakes.provider.getComments.mockResolvedValue([]);
 
-    expect(await requestCommentSummary(101, fakes)).toBeUndefined();
+    expect(await requestCommentSummary(101, fakes)).toEqual(failure);
     expectNoSummaryGenerated(fakes);
   });
 
   test("returns the existing summary without asking Hacker News", async () => {
     const fakes = createFakes({ cached: summary });
 
-    expect(await requestCommentSummary(101, fakes)).toEqual(summary);
+    expect(await requestCommentSummary(101, fakes)).toEqual(found);
     expect(fakes.summaryService.getCachedSummary).toHaveBeenCalledWith(101);
     expect(fakes.provider.getStory).not.toHaveBeenCalled();
     expectNoSummaryGenerated(fakes);
   });
+
+  test.each(["daily-cap", "visitor-limit", "monthly-budget"] as const)(
+    "passes on why there is no new summary: %s",
+    async (reason) => {
+      const fakes = createFakes();
+      const refused: SummaryResult = { status: "unavailable", reason };
+      fakes.summaryService.getSummary.mockResolvedValue(refused);
+
+      expect(await requestCommentSummary(101, fakes)).toEqual(refused);
+    },
+  );
 
   test.each(["getStory", "getComments"] as const)(
     "returns nothing and logs when %s fails",
@@ -136,7 +150,7 @@ describe("requestCommentSummary", () => {
       const fakes = createFakes();
       fakes.provider[method].mockRejectedValue(new Error("network down"));
 
-      expect(await requestCommentSummary(101, fakes)).toBeUndefined();
+      expect(await requestCommentSummary(101, fakes)).toEqual(failure);
       expect(consoleError).toHaveBeenCalledWith(
         "Error fetching the story or its discussion:",
         "network down",

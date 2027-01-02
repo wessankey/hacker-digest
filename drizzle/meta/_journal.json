@@ -15,6 +15,13 @@
       "when": 1798814389927,
       "tag": "0001_add_summary_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798895790757,
+      "tag": "0002_add_daily_limits",
+      "breakpoints": true
     }
   ]
 }

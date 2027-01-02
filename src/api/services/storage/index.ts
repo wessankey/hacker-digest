@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/neon-http";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { CommentSummary, commentSummarySchema } from "../summary/schema";
 import { summaries } from "./schema";
+import { createUsageStore } from "./usage";
 
 /** What writing a summary used and cost. Null where unknown. */
 export type SummaryUsage = {
@@ -104,3 +105,4 @@ function getNeonDatabase() {
 }
 
 export const summaryStore = createSummaryStore(getNeonDatabase);
+export const usageStore = createUsageStore(getNeonDatabase);
