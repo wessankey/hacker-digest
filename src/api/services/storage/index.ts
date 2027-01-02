@@ -1,9 +1,16 @@
 import { neon } from "@neondatabase/serverless";
-import { eq, getTableColumns, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, gt, lte, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { CommentSummary, commentSummarySchema } from "../summary/schema";
-import { summaries } from "./schema";
+import { mockStore } from "./mockStore";
+import { summaries, summaryClaims } from "./schema";
+
+/**
+ * Just over the page's `maxDuration` of 300 seconds, so that a claim can't
+ * expire while the request that made it is still running.
+ */
+export const CLAIM_SECONDS = 310;
 
 /** What writing a summary used and cost. Null where unknown. */
 export type SummaryUsage = {
@@ -17,71 +24,151 @@ export type NewSummary = SummaryUsage & {
   storyId: number;
   content: CommentSummary;
   model: string;
+  /** The number of comments sent to the model. */
   commentCount: number;
+  /** Hacker News's own total for the story. */
+  storyCommentCount: number | null;
 };
 
+export type SavedSummary = {
+  content: CommentSummary;
+  /**
+   * Hacker News's total for the story when the summary was made. For a summary
+   * saved before that was recorded, the number of comments sent to the model.
+   */
+  storyCommentCount: number;
+};
+
+/**
+ * Before generating a summary, a request claims its story. Claims are kept in
+ * the database, so they hold across every instance of the app.
+ */
 export type SummaryStore = {
   /** Resolves to nothing for a summary that isn't in the current format. */
-  getSummary: (storyId: number) => Promise<CommentSummary | undefined>;
+  getSummary: (storyId: number) => Promise<SavedSummary | undefined>;
   /**
-   * Replaces a summary that isn't in the current format. Does nothing if the
-   * story already has one that is, whichever model wrote it.
+   * Resolves to a token for the claim, or to nothing while another request
+   * holds one.
    */
-  saveSummary: (summary: NewSummary) => Promise<void>;
+  claimStory: (storyId: number) => Promise<string | undefined>;
+  isClaimed: (storyId: number) => Promise<boolean>;
+  /** Does nothing if the claim has passed to another request. */
+  releaseClaim: (storyId: number, token: string) => Promise<void>;
+  /**
+   * Saves the summary over any the story already has. Resolves to false, saving
+   * nothing, if the claim has been released or has passed to another request.
+   */
+  saveSummary: (summary: NewSummary, token: string) => Promise<boolean>;
 };
+
+const summaryColumns = Object.entries(getTableColumns(summaries));
 
 /** Every column but the key, taken from the row that couldn't be inserted. */
 const replacementColumns = Object.fromEntries(
-  Object.entries(getTableColumns(summaries))
+  summaryColumns
     .filter(([key]) => key !== "storyId")
     .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
 );
 
+/** The summary's whole row, as columns to select. */
+function toSelection(summary: NewSummary) {
+  const row = new Map<string, unknown>(Object.entries(summary));
+  return Object.fromEntries(
+    summaryColumns.map(([key, column]) => {
+      const value =
+        key === "createdAt"
+          ? sql`now()`
+          : // Postgres can't infer the type of a selected parameter.
+            sql`${sql.param(row.get(key), column)}::${sql.raw(column.getSQLType())}`;
+      return [key, value.as(column.name)];
+    }),
+  ) as Record<keyof typeof summaries.$inferSelect, SQL.Aliased>;
+}
+
+// Each method is a single statement: over Neon's HTTP driver every query is its
+// own request, so no transaction or lock can span two.
 export function createSummaryStore(
   getDatabase: () => PgDatabase<PgQueryResultHKT>,
+  claimSeconds = CLAIM_SECONDS,
 ): SummaryStore {
-  const findRow = async (storyId: number) => {
-    const [row] = await getDatabase()
-      .select({ content: summaries.content })
-      .from(summaries)
-      .where(eq(summaries.storyId, storyId));
-    return row;
-  };
-  // The one test of the format, for both reading and replacing.
-  const parseCurrentFormat = (content: unknown) =>
-    commentSummarySchema.safeParse(content).data;
+  const heldWith = (storyId: number, token: string) =>
+    and(eq(summaryClaims.storyId, storyId), eq(summaryClaims.token, token));
 
   return {
     async getSummary(storyId) {
-      const row = await findRow(storyId);
-      return row && parseCurrentFormat(row.content);
+      const [row] = await getDatabase()
+        .select({
+          content: summaries.content,
+          storyCommentCount: summaries.storyCommentCount,
+          commentCount: summaries.commentCount,
+        })
+        .from(summaries)
+        .where(eq(summaries.storyId, storyId));
+      const content = commentSummarySchema.safeParse(row?.content).data;
+      if (!content) return undefined;
+
+      return {
+        content,
+        storyCommentCount: row.storyCommentCount ?? row.commentCount,
+      };
     },
 
-    async saveSummary(summary) {
-      try {
-        const existing = await findRow(summary.storyId);
-        if (existing && parseCurrentFormat(existing.content)) return;
+    async claimStory(storyId) {
+      const [claim] = await getDatabase()
+        .insert(summaryClaims)
+        .values({
+          storyId,
+          token: crypto.randomUUID(),
+          expiresAt: sql`now() + make_interval(secs => ${claimSeconds})`,
+        })
+        .onConflictDoUpdate({
+          target: summaryClaims.storyId,
+          set: {
+            token: sql`excluded.token`,
+            expiresAt: sql`excluded.expires_at`,
+          },
+          setWhere: lte(summaryClaims.expiresAt, sql`now()`),
+        })
+        .returning({ token: summaryClaims.token });
+      return claim?.token;
+    },
 
-        const insert = getDatabase().insert(summaries).values(summary);
-        const written = await (
-          existing
-            ? insert.onConflictDoUpdate({
-                target: summaries.storyId,
-                set: replacementColumns,
-                // Only over the content just rejected, so that a summary saved
-                // in the meantime is never overwritten.
-                setWhere: sql`${summaries.content} = ${JSON.stringify(existing.content)}::jsonb`,
-              })
-            : insert.onConflictDoNothing({ target: summaries.storyId })
-        ).returning({ storyId: summaries.storyId });
+    async isClaimed(storyId) {
+      const claims = await getDatabase()
+        .select({ storyId: summaryClaims.storyId })
+        .from(summaryClaims)
+        .where(
+          and(
+            eq(summaryClaims.storyId, storyId),
+            gt(summaryClaims.expiresAt, sql`now()`),
+          ),
+        );
+      return claims.length > 0;
+    },
 
-        if (written.length > 0) {
-          console.log("Summary created", summary.storyId);
-        }
-      } catch (error) {
-        console.error("Error creating summary:", error);
-        throw error;
-      }
+    async releaseClaim(storyId, token) {
+      await getDatabase().delete(summaryClaims).where(heldWith(storyId, token));
+    },
+
+    async saveSummary(summary, token) {
+      const database = getDatabase();
+      const written = await database
+        .insert(summaries)
+        .select(
+          // Selects one row if the claim is still held, otherwise none. The lock
+          // keeps another request from taking the claim over during the save.
+          database
+            .select(toSelection(summary))
+            .from(summaryClaims)
+            .where(heldWith(summary.storyId, token))
+            .for("update"),
+        )
+        .onConflictDoUpdate({
+          target: summaries.storyId,
+          set: replacementColumns,
+        })
+        .returning({ storyId: summaries.storyId });
+      return written.length > 0;
     },
   };
 }
@@ -104,3 +191,6 @@ function getNeonDatabase() {
 }
 
 export const summaryStore = createSummaryStore(getNeonDatabase);
+
+export const getSummaryStore = (): SummaryStore =>
+  process.env.ENVIRONMENT === "development" ? mockStore : summaryStore;

@@ -62,10 +62,7 @@ export class HackerNewsAPIProvider implements HackerNewsProvider {
     const item = await this.fetchItem(id);
     if (item?.type !== "story" || item.dead || item.deleted) return undefined;
 
-    const story = StorySchema.safeParse(item);
-    if (!story.success || story.data.kids.length === 0) return undefined;
-
-    return story.data;
+    return StorySchema.safeParse(item).data;
   }
 
   /**

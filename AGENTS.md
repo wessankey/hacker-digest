@@ -13,10 +13,10 @@ Hacker Digest is a Next.js app that lists the current best Hacker News stories a
 
 - `src/app/`: routes, layout, client components (`components/`)
 - `src/api/commentSummary.ts`: server action that the UI calls for a summary
-- `src/api/requestCommentSummary.ts`: validates the story ID and produces the summary; `commentSummary.ts` should export only the action
+- `src/api/requestCommentSummary.ts`: validates the story ID, then returns the saved summary, refreshes it, generates one, or gives the reason it can't; `commentSummary.ts` should export only the action
 - `src/api/services/hackernews/`: HN API provider and mock provider
-- `src/api/services/summary/`: LLM summary service, model, prompt (Handlebars), Zod schema, comment reference filter, mock service
-- `src/api/services/storage/`: table definition and Postgres read/write for summaries
+- `src/api/services/summary/`: LLM summary service, eligibility and outdated rules (`rules.ts`), model, prompt (Handlebars), Zod schema, comment reference filter, mock service
+- `src/api/services/storage/`: table definitions, Postgres read/write for summaries, the claims that stop two requests generating the same summary, and a mock store
 - `src/api/services/cache/`: old Firestore code, no longer imported (WES-49 removes it)
 - `drizzle/`: generated migrations, committed; `scripts/migrate.ts` applies them
 - `src/mock/`: fixture data for mock mode
@@ -45,13 +45,15 @@ Before handing work back, run lint, format:check, typecheck, test and build. CI 
 
 See `.env.example`. Real values come from Vercel: `vercel env pull .env.local`.
 
-- `ENVIRONMENT=development` turns on mock mode: mock HN data and mock summaries, no LLM calls.
+- `ENVIRONMENT=development` turns on mock mode: mock HN data and mock summaries, no LLM calls, nothing saved.
 - The database connects on the first query, so mock mode, tests and `bun run build` need no credentials. Keep it that way.
 - Production has its own database; Preview and Development share another.
 - On Vercel the AI Gateway authenticates with OIDC. Locally, set `AI_GATEWAY_API_KEY`.
 
 ## Conventions
 
+- Each database query is its own HTTP request in production, so transactions and locks can't span queries. Anything that must be atomic goes in one statement.
+- A request must finish within the page's `maxDuration` (300 s), background refreshes included. `GENERATION_TIMEOUT_MS`, `WAIT_TIMEOUT_MS` and `CLAIM_SECONDS` are set around it: change them together.
 - Pass AI SDK models as AI Gateway strings (`"provider/model"`). Don't add provider packages such as `@ai-sdk/openai`.
 - Don't change the model, prompt or summary schema unless the task explicitly asks for it. They define the app's output.
 - Read the bundled docs before writing framework code: `node_modules/next/dist/docs/` for Next.js and `node_modules/ai/docs/` for the AI SDK. Both changed a lot from older versions.

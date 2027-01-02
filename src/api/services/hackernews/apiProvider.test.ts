@@ -42,6 +42,16 @@ describe("HackerNewsAPIProvider.getStory", () => {
 
   const { kids, ...withoutKids } = item;
 
+  test("returns a story without comments", async () => {
+    stubFetch({ ...withoutKids, descendants: 0 });
+
+    expect(await provider.getStory(101)).toEqual({
+      ...item,
+      descendants: 0,
+      kids: [],
+    });
+  });
+
   test.each([
     ["an unknown ID", null],
     ["a comment", { id: 101, type: "comment", parent: 1, time: 1, kids }],
@@ -49,8 +59,6 @@ describe("HackerNewsAPIProvider.getStory", () => {
     ["a poll", { ...item, type: "poll" }],
     ["a dead story", { ...item, dead: true }],
     ["a deleted story", { ...item, deleted: true }],
-    ["a story without comments", { ...withoutKids, descendants: 0 }],
-    ["a story with an empty comment list", { ...item, kids: [] }],
   ])("returns nothing for %s", async (_, body) => {
     stubFetch(body);
 

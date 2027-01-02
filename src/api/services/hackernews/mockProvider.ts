@@ -2,15 +2,26 @@ import { bestStoriesMock } from "@/mock/bestStories";
 import { mockComments } from "@/mock/comments";
 import { TCommentItem, HackerNewsProvider, Story } from "./types";
 
+const HOUR_S = 60 * 60;
+const newestTime = Math.max(...bestStoriesMock.map(({ time }) => time));
+
+/** The fixtures, moved in time so that the newest was posted an hour ago. */
+function recentStories(): Story[] {
+  const shift = Math.floor(Date.now() / 1000) - HOUR_S - newestTime;
+  return bestStoriesMock.map((story) => ({
+    ...story,
+    time: story.time + shift,
+  }));
+}
+
 export class HackerNewsMockProvider implements HackerNewsProvider {
   async getBestStories(): Promise<Story[]> {
-    return bestStoriesMock;
+    return recentStories();
   }
 
   async getStory(id: number): Promise<Story | undefined> {
-    return bestStoriesMock.find(
-      (story) =>
-        story.id === id && story.type === "story" && story.kids.length > 0,
+    return recentStories().find(
+      (story) => story.id === id && story.type === "story",
     );
   }
 

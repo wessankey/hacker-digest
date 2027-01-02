@@ -18,8 +18,12 @@ describe("summaryStore", () => {
         return Response.json({
           command: "SELECT",
           rowCount: 1,
-          fields: [{ name: "content", dataTypeID: 3802 }],
-          rows: [[${JSON.stringify(JSON.stringify(commentSummary))}]],
+          fields: [
+            { name: "content", dataTypeID: 3802 },
+            { name: "story_comment_count", dataTypeID: 23 },
+            { name: "comment_count", dataTypeID: 23 },
+          ],
+          rows: [[${JSON.stringify(JSON.stringify(commentSummary))}, "90", "7"]],
         });
       };
       const { summaryStore } = await import("./src/api/services/storage");
@@ -36,7 +40,7 @@ describe("summaryStore", () => {
     expect(result.exitCode, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
       connections: [url],
-      summary: commentSummary,
+      summary: { content: commentSummary, storyCommentCount: 90 },
     });
   });
 

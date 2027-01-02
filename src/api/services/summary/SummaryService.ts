@@ -6,11 +6,7 @@ import { buildPrompt } from "./buildPrompt";
 import { keepKnownReferences } from "./keepKnownReferences";
 import { SUMMARY_MODEL } from "./model";
 import { instructions } from "./prompt";
-import {
-  CommentSummary,
-  commentSummarySchema,
-  TSummaryService,
-} from "./schema";
+import { commentSummarySchema, TSummaryService } from "./schema";
 
 // Below the page's `maxDuration` of 300 seconds, leaving room to fetch the story
 // (5 s) and discussion (20 s) and to use the database, so that the reader gets
@@ -24,9 +20,11 @@ const costSchema = z
   .regex(/^\d{1,20}(\.\d{1,30})?([eE][+-]?\d{1,2})?$/);
 
 export class SummaryService implements TSummaryService {
-  constructor(private readonly store: SummaryStore = summaryStore) {}
+  constructor(
+    private readonly store: Pick<SummaryStore, "saveSummary"> = summaryStore,
+  ) {}
 
-  async getSummary(story: Story, comments: TCommentItem[]) {
+  async getSummary(story: Story, comments: TCommentItem[], claim: string) {
     const { prompt, commentIds } = buildPrompt(story.title, comments);
     const generated = await this.generate(prompt);
     if (!generated) return undefined;
@@ -53,18 +51,23 @@ export class SummaryService implements TSummaryService {
         story.id,
       );
     }
-    await this.store.saveSummary({
-      storyId: story.id,
-      content,
-      model: SUMMARY_MODEL,
-      commentCount: commentIds.length,
-      ...generated.usage,
-    });
+    const saved = await this.store.saveSummary(
+      {
+        storyId: story.id,
+        content,
+        model: SUMMARY_MODEL,
+        commentCount: commentIds.length,
+        storyCommentCount: story.descendants,
+        ...generated.usage,
+      },
+      claim,
+    );
+    if (saved) {
+      console.log("Summary saved", story.id);
+    } else {
+      console.warn("Summary not saved, as its claim was lost:", story.id);
+    }
     return content;
-  }
-
-  async getCachedSummary(storyId: number): Promise<CommentSummary | undefined> {
-    return this.store.getSummary(storyId);
   }
 
   private async generate(prompt: string) {

@@ -47,7 +47,7 @@ export type TCommentItem = {
 export interface HackerNewsProvider {
   /** Leaves out stories that fail to load or have no comments, and rejects if none could be loaded. */
   getBestStories: () => Promise<Story[]>;
-  /** Resolves to nothing unless the ID is a story that isn't dead or deleted and has comments. */
+  /** Resolves to nothing unless the ID is a story that isn't dead or deleted. */
   getStory: (id: number) => Promise<Story | undefined>;
   /**
    * The story's discussion in reading order: each comment is followed by its

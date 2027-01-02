@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { getIneligibleReason } from "../summary/rules";
 import { HackerNewsMockProvider } from "./mockProvider";
 
 describe("HackerNewsMockProvider", () => {
@@ -12,6 +13,13 @@ describe("HackerNewsMockProvider", () => {
       const story = await provider.getStory(id);
       expect(story?.id).toBe(id);
       expect(await provider.getComments(story!)).not.toBeEmpty();
+    }
+  });
+
+  test("gives only eligible stories", async () => {
+    for (const { id } of await provider.getBestStories()) {
+      const story = await provider.getStory(id);
+      expect(getIneligibleReason(story!, Date.now())).toBeUndefined();
     }
   });
 

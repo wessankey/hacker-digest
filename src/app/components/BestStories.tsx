@@ -1,6 +1,12 @@
 "use client";
 
 import { Story } from "@/api/services/hackernews/types";
+import type { SummaryResult } from "@/api/requestCommentSummary";
+import {
+  MAX_AGE_DAYS,
+  MIN_COMMENTS,
+  type IneligibleReason,
+} from "@/api/services/summary/rules";
 import { CommentSummary } from "@/api/services/summary/schema";
 import { useScreenSize } from "@/hooks/useScreenSize";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
@@ -20,18 +26,16 @@ import { fetchCommentSummary } from "@/api/commentSummary";
 export function BestStories({ stories }: { stories: Story[] }) {
   const [selectedStory, setSelectedStory] = useState<Story | null>(null);
   const [loading, setLoading] = useState(false);
-  const [summary, setSummary] = useState<CommentSummary | null>(null);
-  const [error, setError] = useState(false);
+  const [result, setResult] = useState<SummaryResult | null>(null);
   const latestRequest = useRef(0);
 
   const handleSelectStory = async (story: Story) => {
     const request = ++latestRequest.current;
-    setSummary(null);
-    setError(false);
+    setResult(null);
     setSelectedStory(story);
     setLoading(true);
 
-    let result;
+    let result: SummaryResult = { status: "failed" };
     try {
       result = await fetchCommentSummary(story.id);
     } catch (error) {
@@ -41,18 +45,13 @@ export function BestStories({ stories }: { stories: Story[] }) {
     if (request !== latestRequest.current) return;
     setLoading(false);
 
-    if (!result) {
-      setError(true);
-    } else {
-      setSummary(result);
-    }
+    setResult(result);
   };
 
   const handleClose = () => {
     latestRequest.current++;
     setSelectedStory(null);
-    setSummary(null);
-    setError(false);
+    setResult(null);
   };
 
   return (
@@ -69,16 +68,20 @@ export function BestStories({ stories }: { stories: Story[] }) {
 
       {selectedStory && (
         <Modal isOpen={!!selectedStory} onClose={handleClose}>
-          {!error && (
+          {(!result || result.status === "summary") && (
             <SummaryBody
-              summary={summary}
+              summary={result?.summary ?? null}
               isLoading={loading}
               selectedStory={selectedStory}
               handleClose={handleClose}
             />
           )}
 
-          {error && (
+          {result?.status === "ineligible" && (
+            <IneligibleMessage reason={result.reason} onClose={handleClose} />
+          )}
+
+          {result?.status === "failed" && (
             <ErrorMessage
               onRetry={() => handleSelectStory(selectedStory)}
               onClose={handleClose}
@@ -139,6 +142,32 @@ function SummaryBody({
           Close
         </button>
       </div>
+    </div>
+  );
+}
+
+const ineligibleMessages: Record<IneligibleReason, string> = {
+  "too-old": `This story is more than ${MAX_AGE_DAYS} days old, so it can't be given a new summary.`,
+  "too-few-comments": `This story has fewer than ${MIN_COMMENTS} comments, which is too few to summarize.`,
+};
+
+function IneligibleMessage({
+  reason,
+  onClose,
+}: {
+  reason: IneligibleReason;
+  onClose: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center h-full rounded-md p-4 mt-20">
+      <h3 className="text-2xl font-bold">No Summary for This Story</h3>
+      <p className="text-center mt-4">{ineligibleMessages[reason]}</p>
+      <button
+        className="mt-6 bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 hover:bg-gray-400 rounded-md px-4 py-2 font-bold transition-colors"
+        onClick={onClose}
+      >
+        Close
+      </button>
     </div>
   );
 }

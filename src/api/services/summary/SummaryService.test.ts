@@ -1,5 +1,4 @@
 import { maxDuration } from "@/app/page";
-import { commentSummary } from "@/mock/summary";
 import { customProvider } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import {
@@ -12,14 +11,14 @@ import {
   test,
 } from "bun:test";
 import type { TCommentItem } from "../hackernews/types";
-import type { NewSummary } from "../storage";
+import type { SummaryStore } from "../storage";
 import { SUMMARY_MODEL } from "./model";
 import type { CommentSummary } from "./schema";
 import { GENERATION_TIMEOUT_MS, SummaryService } from "./SummaryService";
 
 const story = {
   by: "alice",
-  descendants: 2,
+  descendants: 60,
   id: 101,
   kids: [201, 202],
   score: 10,
@@ -81,56 +80,54 @@ function mockModel({
 }
 
 const fakeStore = () => ({
-  getSummary: mock(async () => undefined),
-  saveSummary: mock(async (saved: NewSummary) => void saved),
+  saveSummary: mock<SummaryStore["saveSummary"]>(async () => true),
 });
 
 let consoleError: ReturnType<typeof spyOn>;
 let consoleWarn: ReturnType<typeof spyOn>;
+let consoleLog: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
   consoleError = spyOn(console, "error").mockImplementation(() => {});
   consoleWarn = spyOn(console, "warn").mockImplementation(() => {});
+  consoleLog = spyOn(console, "log").mockImplementation(() => {});
 });
 
 afterEach(() => {
   consoleError.mockRestore();
   consoleWarn.mockRestore();
+  consoleLog.mockRestore();
   globalThis.AI_SDK_DEFAULT_PROVIDER = undefined;
 });
 
 describe("SummaryService", () => {
-  test("returns the stored summary for the story", async () => {
-    const store = {
-      getSummary: mock(async (storyId: number) =>
-        storyId === 101 ? commentSummary : undefined,
-      ),
-      saveSummary: mock(async () => {}),
-    };
-    const service = new SummaryService(store);
-
-    expect(await service.getCachedSummary(101)).toEqual(commentSummary);
-    expect(await service.getCachedSummary(102)).toBeUndefined();
-  });
-
-  test("saves the summary with its model, comment count, tokens and cost", async () => {
+  test("saves the summary with its model, comment counts, tokens and cost", async () => {
     const model = mockModel();
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(story, comments);
+    const result = await new SummaryService(store).getSummary(
+      story,
+      comments,
+      "claim",
+    );
 
     expect(result).toEqual(answer);
     expect(model.doGenerateCalls).toHaveLength(1);
-    expect(store.saveSummary).toHaveBeenCalledWith({
-      storyId: 101,
-      content: answer,
-      model: SUMMARY_MODEL,
-      commentCount: 2,
-      inputTokens: 1200,
-      outputTokens: 345,
-      reasoningTokens: 300,
-      costUsd: "0.0045405",
-    });
+    expect(store.saveSummary).toHaveBeenCalledWith(
+      {
+        storyId: 101,
+        content: answer,
+        model: SUMMARY_MODEL,
+        commentCount: 2,
+        // Hacker News's total, not the number of comments it was given.
+        storyCommentCount: 60,
+        inputTokens: 1200,
+        outputTokens: 345,
+        reasoningTokens: 300,
+        costUsd: "0.0045405",
+      },
+      "claim",
+    );
   });
 
   test.each([
@@ -145,7 +142,11 @@ describe("SummaryService", () => {
     mockModel({ gateway });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(story, comments);
+    const result = await new SummaryService(store).getSummary(
+      story,
+      comments,
+      "claim",
+    );
 
     expect(result).toEqual(answer);
     expect(store.saveSummary.mock.calls[0][0].costUsd).toBeNull();
@@ -187,7 +188,11 @@ describe("SummaryService", () => {
     });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(story, oversized);
+    const result = await new SummaryService(store).getSummary(
+      story,
+      oversized,
+      "claim",
+    );
 
     const saved = store.saveSummary.mock.calls[0][0];
     expect(saved.content.keyInsights).toEqual([
@@ -223,7 +228,11 @@ describe("SummaryService", () => {
     });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(story, comments);
+    const result = await new SummaryService(store).getSummary(
+      story,
+      comments,
+      "claim",
+    );
 
     expect(result).toBeUndefined();
     expect(store.saveSummary).not.toHaveBeenCalled();
@@ -234,7 +243,11 @@ describe("SummaryService", () => {
     mockModel({ output: { ...answer, keyInsights: [] } });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(story, comments);
+    const result = await new SummaryService(store).getSummary(
+      story,
+      comments,
+      "claim",
+    );
 
     expect(result?.keyInsights).toEqual([]);
     expect(store.saveSummary).toHaveBeenCalledTimes(1);
@@ -257,7 +270,11 @@ describe("SummaryService", () => {
     });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(story, comments);
+    const result = await new SummaryService(store).getSummary(
+      story,
+      comments,
+      "claim",
+    );
 
     expect(result).toEqual(answer);
     expect(store.saveSummary).toHaveBeenCalledTimes(1);
@@ -268,7 +285,7 @@ describe("SummaryService", () => {
   test("doesn't warn when the model offered no disagreements", async () => {
     mockModel();
 
-    await new SummaryService(fakeStore()).getSummary(story, comments);
+    await new SummaryService(fakeStore()).getSummary(story, comments, "claim");
 
     expect(consoleWarn).not.toHaveBeenCalled();
   });
@@ -300,7 +317,9 @@ describe("SummaryService", () => {
     try {
       const service = new SummaryService(store);
 
-      expect(await service.getSummary(story, comments)).toBeUndefined();
+      expect(
+        await service.getSummary(story, comments, "claim"),
+      ).toBeUndefined();
       expect(timeout).toHaveBeenCalledWith(GENERATION_TIMEOUT_MS);
       expect(store.saveSummary).not.toHaveBeenCalled();
       expect(consoleError).toHaveBeenCalledWith(
@@ -312,11 +331,30 @@ describe("SummaryService", () => {
     }
   }, 1000);
 
+  test("returns the summary but warns when its claim was lost", async () => {
+    mockModel();
+    const store = fakeStore();
+    store.saveSummary.mockResolvedValue(false);
+
+    const result = await new SummaryService(store).getSummary(
+      story,
+      comments,
+      "claim",
+    );
+
+    expect(result).toEqual(answer);
+    expect(consoleWarn).toHaveBeenCalledTimes(1);
+  });
+
   test("saves nothing when the model's answer isn't in the format", async () => {
     mockModel({ output: { ...answer, disagreements: undefined } });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(story, comments);
+    const result = await new SummaryService(store).getSummary(
+      story,
+      comments,
+      "claim",
+    );
 
     expect(result).toBeUndefined();
     expect(store.saveSummary).not.toHaveBeenCalled();
