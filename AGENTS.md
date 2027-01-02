@@ -11,9 +11,10 @@ Hacker Digest is a Next.js app that lists the current best Hacker News stories a
 
 ## Layout
 
-- `src/app/`: routes, layout, client components (`components/`)
+- `src/app/`: routes, layout, client components (`components/`), fonts (`layout.tsx`) and theme colors (`globals.css`)
 - `src/api/commentSummary.ts`: server action that the UI calls for a summary
 - `src/api/requestCommentSummary.ts`: validates the story ID and produces the summary; `commentSummary.ts` should export only the action
+- `src/api/listStories.ts`: the stories for the home page with their saved sentiments; never generates a summary
 - `src/api/services/hackernews/`: HN API provider and mock provider
 - `src/api/services/summary/`: LLM summary service, model, prompt (Handlebars), Zod schema, comment reference filter, mock service
 - `src/api/services/storage/`: table definition and Postgres read/write for summaries
