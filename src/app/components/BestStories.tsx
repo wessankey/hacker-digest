@@ -25,15 +25,14 @@ export function BestStories({ stories }: { stories: Story[] }) {
   const [selectedStory, setSelectedStory] = useState<Story | null>(null);
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState<CommentSummary | null>(null);
-  const [unavailable, setUnavailable] = useState<UnavailableReason | null>(
-    null,
-  );
+  const [unavailableReason, setUnavailableReason] =
+    useState<UnavailableReason | null>(null);
   const latestRequest = useRef(0);
 
   const handleSelectStory = async (story: Story) => {
     const request = ++latestRequest.current;
     setSummary(null);
-    setUnavailable(null);
+    setUnavailableReason(null);
     setSelectedStory(story);
     setLoading(true);
 
@@ -50,7 +49,7 @@ export function BestStories({ stories }: { stories: Story[] }) {
     if (result?.status === "summary") {
       setSummary(result.summary);
     } else {
-      setUnavailable(result?.reason ?? "failure");
+      setUnavailableReason(result?.reason ?? "failure");
     }
   };
 
@@ -58,7 +57,7 @@ export function BestStories({ stories }: { stories: Story[] }) {
     latestRequest.current++;
     setSelectedStory(null);
     setSummary(null);
-    setUnavailable(null);
+    setUnavailableReason(null);
   };
 
   return (
@@ -75,7 +74,7 @@ export function BestStories({ stories }: { stories: Story[] }) {
 
       {selectedStory && (
         <Modal isOpen={!!selectedStory} onClose={handleClose}>
-          {!unavailable && (
+          {!unavailableReason && (
             <SummaryBody
               summary={summary}
               isLoading={loading}
@@ -84,11 +83,11 @@ export function BestStories({ stories }: { stories: Story[] }) {
             />
           )}
 
-          {unavailable && unavailable !== "failure" && (
-            <LimitMessage reason={unavailable} onClose={handleClose} />
+          {unavailableReason && unavailableReason !== "failure" && (
+            <LimitMessage reason={unavailableReason} onClose={handleClose} />
           )}
 
-          {unavailable === "failure" && (
+          {unavailableReason === "failure" && (
             <ErrorMessage
               onRetry={() => handleSelectStory(selectedStory)}
               onClose={handleClose}

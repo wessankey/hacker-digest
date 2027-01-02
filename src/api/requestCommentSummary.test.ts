@@ -145,7 +145,7 @@ describe("requestCommentSummary", () => {
   );
 
   test.each(["getStory", "getComments"] as const)(
-    "returns nothing and logs when %s fails",
+    "returns a failure and logs when %s fails",
     async (method) => {
       const fakes = createFakes();
       fakes.provider[method].mockRejectedValue(new Error("network down"));

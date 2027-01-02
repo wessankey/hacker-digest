@@ -99,6 +99,9 @@ export class SummaryService implements TSummaryService {
         prompt,
         output: Output.object({ schema: commentSummarySchema }),
         timeout: GENERATION_TIMEOUT_MS,
+        // One admission covers one AI call. A failed attempt may have been
+        // billed, and its cost would be lost if another followed.
+        maxRetries: 0,
         // Called before the output is checked, so the cost of an answer that is
         // then rejected is known too.
         onStepEnd: ({ providerMetadata }) => {

@@ -25,7 +25,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await database.close();
-});
+}, 30_000);
 
 beforeEach(async () => {
   await database.db.delete(dailySpend);
@@ -220,6 +220,34 @@ describe("reservation", () => {
       "Error adjusting the daily usage:",
       "database down",
     );
+  });
+});
+
+describe("when a visitor's attempt can't be given back", () => {
+  const failing = (): UsageStore => ({
+    ...store,
+    uncountVisitorSummary: () => Promise.reject(new Error("database down")),
+  });
+
+  test("still refuses for the daily cap", async () => {
+    await spendToday("1");
+
+    expect(
+      await limitsFor("203.0.113.1", { store: failing() }).admit(),
+    ).toEqual({ refused: "daily-cap" });
+    expect(consoleError).toHaveBeenCalledTimes(1);
+  });
+
+  test("still gives back the amount on release", async () => {
+    const admission = await limitsFor("203.0.113.1", {
+      store: failing(),
+    }).admit();
+    if ("refused" in admission) throw new Error("Refused");
+
+    await admission.reservation.release();
+
+    expect(await spend()).toEqual({ "2026-03-10": 0 });
+    expect(await visitorCounts()).toEqual([1]);
   });
 });
 

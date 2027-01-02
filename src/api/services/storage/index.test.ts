@@ -1,5 +1,6 @@
 import type { CommentSummary } from "@/api/services/summary/schema";
 import { commentSummary } from "@/mock/summary";
+import { createTestDatabase } from "@/test/createTestDatabase";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
@@ -59,18 +60,19 @@ const insertOldRow = (
       '2026-01-01T00:00:00Z', 3)
   `);
 
-const client = new PGlite();
-const db = drizzle(client);
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let db: typeof database.db;
 const store = createSummaryStore(() => db);
 
 beforeAll(async () => {
-  // The committed migrations, so that the tests run against the real schema.
-  await migrate(db, { migrationsFolder });
-});
+  database = await createTestDatabase();
+  db = database.db;
+  // Starting a database is slow on a busy machine.
+}, 30_000);
 
 afterAll(async () => {
-  await client.close();
-});
+  await database.close();
+}, 30_000);
 
 const rowFor = async (storyId: number) => {
   const rows = await db

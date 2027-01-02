@@ -381,16 +381,15 @@ describe("SummaryService", () => {
   });
 });
 
-/** Makes the real gateway client, and only its network, answer in order. */
-function mockGatewayResponses(...responses: [status: number, type: string][]) {
-  const fetch = mock(async () => {
-    const [status, type] = responses.shift()!;
-    return Response.json(
+/** Uses the real gateway client, with only its network replaced. */
+function mockGatewayResponse(status: number, type: string) {
+  const fetch = mock(async () =>
+    Response.json(
       { error: { message: `Answered ${status}`, type } },
-      // Retry without the usual delay.
+      // Any retry would come at once rather than after the usual delay.
       { status, headers: { "retry-after-ms": "1" } },
-    );
-  });
+    ),
+  );
   globalThis.AI_SDK_DEFAULT_PROVIDER = createGateway({
     apiKey: "test",
     fetch: fetch as unknown as typeof globalThis.fetch,
@@ -477,36 +476,8 @@ describe("limits on new summaries", () => {
     expect(limits.release).not.toHaveBeenCalled();
   });
 
-  test.each<[string, [number, string][]]>([
-    ["at once", [[402, "quota_for_entity_exceeded"]]],
-    [
-      "on a retry",
-      [
-        [503, "internal_server_error"],
-        [402, "quota_for_entity_exceeded"],
-      ],
-    ],
-  ])(
-    "gives everything back when the gateway's budget refuses %s",
-    async (_, responses) => {
-      const attempts = responses.length;
-      const fetch = mockGatewayResponses(...responses);
-      const limits = fakeLimits();
-
-      const result = await new SummaryService(fakeStore(), limits).getSummary(
-        story,
-        comments,
-      );
-
-      expect(result).toEqual(unavailable("monthly-budget"));
-      expect(fetch).toHaveBeenCalledTimes(attempts);
-      expect(limits.release).toHaveBeenCalledTimes(1);
-      expect(limits.settle).not.toHaveBeenCalled();
-    },
-  );
-
-  test("keeps everything counted for any other gateway error", async () => {
-    mockGatewayResponses([403, "forbidden"]);
+  test("gives everything back when the gateway's budget refuses", async () => {
+    mockGatewayResponse(402, "quota_for_entity_exceeded");
     const limits = fakeLimits();
 
     const result = await new SummaryService(fakeStore(), limits).getSummary(
@@ -514,10 +485,32 @@ describe("limits on new summaries", () => {
       comments,
     );
 
-    expect(result).toEqual(unavailable("failure"));
-    expect(limits.release).not.toHaveBeenCalled();
+    expect(result).toEqual(unavailable("monthly-budget"));
+    expect(limits.release).toHaveBeenCalledTimes(1);
     expect(limits.settle).not.toHaveBeenCalled();
   });
+
+  test.each([
+    [403, "forbidden"],
+    // The SDK would retry this one by default.
+    [503, "internal_server_error"],
+  ])(
+    "makes one request and keeps everything counted for a gateway %i",
+    async (status, type) => {
+      const fetch = mockGatewayResponse(status, type);
+      const limits = fakeLimits();
+
+      const result = await new SummaryService(fakeStore(), limits).getSummary(
+        story,
+        comments,
+      );
+
+      expect(result).toEqual(unavailable("failure"));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(limits.release).not.toHaveBeenCalled();
+      expect(limits.settle).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("with the real limits and storage", () => {

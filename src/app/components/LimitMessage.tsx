@@ -3,7 +3,7 @@ import { Hourglass } from "lucide-react";
 
 const messages: Record<Exclude<UnavailableReason, "failure">, string> = {
   "daily-cap":
-    "Hacker Digest has reached its spending limit for today. New summaries resume after midnight UTC.",
+    "Hacker Digest has reached its spending limit for now. New summaries resume after midnight UTC at the latest.",
   "visitor-limit":
     "You have reached your limit of 5 new summaries for today. You can get more after midnight UTC.",
   "monthly-budget":
