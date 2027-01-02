@@ -1,6 +1,7 @@
 import { bestStoriesMock } from "@/mock/bestStories";
 import { runInNewProcess } from "@/test/runInNewProcess";
 import { describe, expect, test } from "bun:test";
+import type { SentimentLabel, SummaryRecord } from "./services/summary/schema";
 
 describe("mock mode", () => {
   test("lists and opens every story with no database or Firebase variables set", () => {
@@ -27,14 +28,8 @@ describe("mock mode", () => {
     expect(result.exitCode, result.stderr).toBe(0);
     const opened: {
       id: number;
-      listed?: string;
-      record: {
-        content: {
-          sentiment: { label: string };
-          keyInsights: { commentIds: number[] }[];
-          commentParaphrases: { commentId: number }[];
-        };
-      };
+      listed?: SentimentLabel;
+      record: Pick<SummaryRecord, "content">;
     }[] = JSON.parse(result.stdout);
     expect(opened.map(({ id }) => id)).toEqual(
       bestStoriesMock.map(({ id }) => id),

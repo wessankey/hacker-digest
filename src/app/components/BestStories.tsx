@@ -1,7 +1,7 @@
 "use client";
 
 import { fetchCommentSummary } from "@/api/commentSummary";
-import type { ListedStory, StoryList as TStoryList } from "@/api/listStories";
+import type { ListedStories, ListedStory } from "@/api/listStories";
 import type { SentimentLabel } from "@/api/services/summary/schema";
 import { useLayoutEffect, useRef, useState } from "react";
 import { StoryList, storyRowId } from "./StoryList";
@@ -13,7 +13,7 @@ const announcements: Record<SummaryState["status"], string> = {
   error: "Couldn’t generate the summary.",
 };
 
-export function BestStories({ stories, listedAt }: TStoryList) {
+export function BestStories({ stories, listedAt }: ListedStories) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [summaryState, setSummaryState] = useState<SummaryState>({
     status: "loading",

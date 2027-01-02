@@ -1,7 +1,7 @@
 import type { ListedStory } from "@/api/listStories";
 import { shortAge } from "@/utils/age";
 import { siteOf } from "@/utils/site";
-import { formatCount } from "../summaryText";
+import { formatCount } from "@/utils/string";
 import { TaggedTitle } from "./TaggedTitle";
 import { ThemeSwitch } from "./ThemeSwitch";
 

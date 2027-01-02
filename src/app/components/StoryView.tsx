@@ -2,10 +2,10 @@ import type { ListedStory } from "@/api/listStories";
 import type { SummaryRecord } from "@/api/services/summary/schema";
 import { longAge, timeAgo } from "@/utils/age";
 import { siteOf } from "@/utils/site";
+import { formatCount } from "@/utils/string";
 import type { RefObject } from "react";
 import {
   describeCoverage,
-  formatCount,
   numberComments,
   type NumberedComment,
 } from "../summaryText";

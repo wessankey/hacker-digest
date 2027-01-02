@@ -1,3 +1,5 @@
+import { formatCount } from "./string";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -19,7 +21,7 @@ function largestUnit(milliseconds: number) {
 /** "5 hours" */
 export function longAge(milliseconds: number) {
   const { name, count } = largestUnit(milliseconds);
-  return `${count} ${name}${count === 1 ? "" : "s"}`;
+  return formatCount(count, name);
 }
 
 /** "5h" */

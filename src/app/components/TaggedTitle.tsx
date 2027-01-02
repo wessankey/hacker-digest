@@ -1,6 +1,6 @@
 import type { SentimentLabel } from "@/api/services/summary/schema";
 import { capitalizeString } from "@/utils/string";
-import { splitTitle } from "../summaryText";
+import { splitTitle } from "./splitTitle";
 
 const fills: Record<SentimentLabel, string> = {
   positive: "bg-positive",

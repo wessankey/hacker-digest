@@ -1,4 +1,7 @@
-import type { CommentSummary } from "@/api/services/summary/schema";
+import type {
+  CommentSummary,
+  SentimentLabel,
+} from "@/api/services/summary/schema";
 import { commentSummary } from "@/mock/summary";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -218,7 +221,7 @@ describe("summary store", () => {
 });
 
 describe("saved sentiments", () => {
-  const withSentiment = (label: "positive" | "neutral" | "negative") => ({
+  const withSentiment = (label: SentimentLabel) => ({
     content: { ...commentSummary, sentiment: { label, reason: "So." } },
   });
 

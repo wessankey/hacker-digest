@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { describeCoverage, numberComments, splitTitle } from "./summaryText";
+import { describeCoverage, numberComments } from "./summaryText";
 
 describe("numberComments", () => {
   test("numbers references down the whole page, with their paraphrases", () => {
@@ -69,15 +69,5 @@ describe("describeCoverage", () => {
     [530, 525, "530 comments"],
   ])("describes %d covered of %d", (covered, total, text) => {
     expect(describeCoverage(covered, total)).toBe(text);
-  });
-});
-
-describe("splitTitle", () => {
-  test.each([
-    ["Sora is here", "Sora is ", "here"],
-    ["Sora", "", "Sora"],
-    ["On internationalization", "On internationalizat", "ion"],
-  ])("splits %p", (title, start, end) => {
-    expect(splitTitle(title)).toEqual({ start, end });
   });
 });
