@@ -62,10 +62,31 @@ export const commentSummarySchema = z.object({
 
 export type CommentSummary = z.infer<typeof commentSummarySchema>;
 
+/** Why there is no summary to show. */
+export type UnavailableReason =
+  /** The site has spent its budget for the day. */
+  | "daily-cap"
+  /** The visitor has had their new summaries for the day. */
+  | "visitor-limit"
+  /** AI Gateway refused the call because its own budget is spent. */
+  | "monthly-budget"
+  | "failure";
+
+export type SummaryResult =
+  | { status: "summary"; summary: CommentSummary }
+  | { status: "unavailable"; reason: UnavailableReason };
+
+export const unavailable = (reason: UnavailableReason): SummaryResult => ({
+  status: "unavailable",
+  reason,
+});
+
 export type TSummaryService = {
+  /** Writes a new summary, within the daily limits. */
   getSummary: (
     story: Story,
     comments: TCommentItem[],
-  ) => Promise<CommentSummary | undefined>;
+  ) => Promise<SummaryResult>;
+  /** Reads the saved summary, if any. Never limited. */
   getCachedSummary: (storyId: number) => Promise<CommentSummary | undefined>;
 };

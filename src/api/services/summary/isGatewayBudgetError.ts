@@ -1,0 +1,17 @@
+// How GatewayError.isInstance recognizes its own errors. The class itself is
+// only exported by @ai-sdk/gateway, which this project doesn't depend on.
+const gatewayErrorMarker = Symbol.for("vercel.ai.gateway.error");
+
+/**
+ * Whether AI Gateway refused a call because its budget is spent. It answers 402
+ * with the type "quota_for_entity_exceeded", which the SDK doesn't know and
+ * reports as an internal server error, so only the status code tells.
+ */
+export function isGatewayBudgetError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    gatewayErrorMarker in error &&
+    "statusCode" in error &&
+    error.statusCode === 402
+  );
+}

@@ -1,10 +1,19 @@
 # Hacker Digest
 
-Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, key insights that link to the comments behind them, and the disagreements with what each side argues. Each summary also holds the discussion's sentiment, a name and comment references for each side, and a one-line paraphrase of each referenced comment, which the interface doesn't show yet. Summaries are stored in Postgres, so each story is only summarized once. Each summary is saved with the model that wrote it, its token use and its cost. A summary saved in an earlier format is replaced when its story is next opened.
+Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, key insights that link to the comments behind them, and the disagreements with what each side argues. Each summary also holds the discussion's sentiment, a name and comment references for each side, and a one-line paraphrase of each referenced comment, which the interface doesn't show yet. Summaries are stored in Postgres, so each story is only summarized once. Each summary is saved with the model that wrote it, its token use and its cost. A summary saved in an earlier format can no longer be opened. Opening its story writes a new one, if the [limits](#limits) allow it.
 
 The model is set in `src/api/services/summary/model.ts`. Changing it affects new summaries only.
 
 Built with Next.js 16, React 19, Tailwind CSS 4, the AI SDK (through Vercel AI Gateway) and Neon Postgres with Drizzle ORM. Deployed on Vercel.
+
+## Limits
+
+Two daily limits keep the cost of new summaries down. Both reset at midnight UTC, and saved summaries in the current format always open.
+
+- **$1 across the site.** A new summary may start while less than $1 is counted. Each one in progress counts as $0.50 until its actual cost is known, and stays at $0.50 if it never is. One that starts just below the cap can take the day to about $1.50.
+- **5 new summaries per visitor.** AI calls that fail count too, as they may have cost money, except those the gateway's budget refuses. Visitors are told apart by a hash of their IP address that changes daily; the address itself is never stored. The hash needs a secret, `VISITOR_ID_SECRET`, set in every Vercel environment. Without it no new summaries are written.
+
+The monthly budget set in Vercel AI Gateway is the final backstop. The limits are in `src/api/services/limits/SummaryLimits.ts`.
 
 ## Prerequisites
 
@@ -36,7 +45,7 @@ Set `ENVIRONMENT=development` to run in **mock mode**, which uses fixture data i
 
 ## Database
 
-Summaries live in [Neon](https://neon.tech) Postgres, installed through the Vercel Marketplace. The project uses two separate databases:
+Summaries and daily usage live in [Neon](https://neon.tech) Postgres, installed through the Vercel Marketplace. The project uses two separate databases:
 
 | Database | Vercel environments  |
 | -------- | -------------------- |
@@ -72,7 +81,7 @@ Add back any hand-written SQL, then commit.
 
 If a statement can't be made safe to repeat, or a later migration changed what it created, the database needs a manual repair instead.
 
-**Preview database already ran part of the old version:** the new migration can fail there with `already exists`. Repair it by hand, or reset it (this deletes its summaries) and redeploy:
+**Preview database already ran part of the old version:** the new migration can fail there with `already exists`. Repair it by hand, or reset it (this deletes its summaries and daily usage) and redeploy:
 
 ```sql
 DROP SCHEMA public CASCADE;

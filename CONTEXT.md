@@ -47,3 +47,7 @@ _Avoid_: Quote, excerpt
 **Outdated**:
 Describes a summary whose discussion has since grown enough that the summary may no longer represent it. Age alone does not make a summary outdated.
 _Avoid_: Stale, expired
+
+**Visitor**:
+Whoever asks for summaries from one internet connection on one day, which is as far as the site can tell people apart. Each visitor gets a limited number of new summaries a day.
+_Avoid_: User, account
