@@ -6,11 +6,7 @@ import { buildPrompt } from "./buildPrompt";
 import { keepKnownReferences } from "./keepKnownReferences";
 import { SUMMARY_MODEL } from "./model";
 import { instructions } from "./prompt";
-import {
-  CommentSummary,
-  commentSummarySchema,
-  TSummaryService,
-} from "./schema";
+import { commentSummarySchema, SummaryRecord, TSummaryService } from "./schema";
 
 // Below the page's `maxDuration` of 300 seconds, leaving room to fetch the story
 // (5 s) and discussion (20 s) and to use the database, so that the reader gets
@@ -53,18 +49,25 @@ export class SummaryService implements TSummaryService {
         story.id,
       );
     }
-    await this.store.saveSummary({
-      storyId: story.id,
+    const written = {
       content,
       model: SUMMARY_MODEL,
       commentCount: commentIds.length,
+    };
+    await this.store.saveSummary({
+      storyId: story.id,
+      ...written,
       ...generated.usage,
     });
-    return content;
+    return { ...written, createdAt: new Date() };
   }
 
-  async getCachedSummary(storyId: number): Promise<CommentSummary | undefined> {
+  async getCachedSummary(storyId: number): Promise<SummaryRecord | undefined> {
     return this.store.getSummary(storyId);
+  }
+
+  async getSentiments(storyIds: number[]) {
+    return this.store.getSentiments(storyIds);
   }
 
   private async generate(prompt: string) {

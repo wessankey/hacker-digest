@@ -2,39 +2,66 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Keep v3 behavior: apply hover styles on touch devices too. */
+/* Apply hover styles on touch devices too. */
 @custom-variant hover (&:hover);
 
-@theme {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+:root {
+  --background: #f4e9ea;
+  --text: #3b0613;
+  --quiet: #7c4450;
+  --rule: #a5707b;
+  --hover: #e0123c;
+  /* Too little contrast on the light background to be used for text. */
+  --positive: #149630;
+  --negative: #e08a3a;
+  --neutral: #d9b6bd;
+  --tag-text: #1d0208;
 }
 
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
+.dark {
+  --background: #2c040e;
+  --text: #ffdcd8;
+  --quiet: #d79a9f;
+  --rule: #a65c69;
+  --hover: #ff4d5e;
+  --neutral: #c295a0;
+}
 
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
+@theme inline {
+  --color-background: var(--background);
+  --color-text: var(--text);
+  --color-quiet: var(--quiet);
+  --color-rule: var(--rule);
+  --color-hover: var(--hover);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-neutral: var(--neutral);
+  --color-tag-text: var(--tag-text);
+
+  /* Reading text. */
+  --font-sans: var(--font-familjen-grotesk), system-ui, sans-serif;
+  /* The interface and titles. */
+  --font-mono: var(--font-azeret-mono), ui-monospace, Menlo, monospace;
+  /* Section headings, disagreement questions and comment numbers. */
+  --font-dots: var(--font-doto), var(--font-azeret-mono), monospace;
+}
+
+@theme {
+  /* 900px, where the home page and story view get their columns. */
+  --breakpoint-wide: 56.25rem;
+}
+
 @layer base {
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+  html {
+    background: var(--background);
   }
 
-  /* Keep v3 behavior: buttons use a pointer cursor. */
-  button:not(:disabled),
-  [role="button"]:not(:disabled) {
+  button:not(:disabled) {
     cursor: pointer;
   }
-}
 
-::selection {
-  background: #818cf8;
-  color: white;
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+  }
 }

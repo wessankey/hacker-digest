@@ -1,12 +1,9 @@
 import type { HackerNewsProvider } from "./services/hackernews/types";
-import type {
-  CommentSummary,
-  TSummaryService,
-} from "./services/summary/schema";
+import type { SummaryRecord, TSummaryService } from "./services/summary/schema";
 
 type Dependencies = {
   provider: Pick<HackerNewsProvider, "getStory" | "getComments">;
-  summaryService: TSummaryService;
+  summaryService: Pick<TSummaryService, "getCachedSummary" | "getSummary">;
 };
 
 /**
@@ -16,7 +13,7 @@ type Dependencies = {
 export async function requestCommentSummary(
   storyId: unknown,
   { provider, summaryService }: Dependencies,
-): Promise<CommentSummary | undefined> {
+): Promise<SummaryRecord | undefined> {
   if (
     typeof storyId !== "number" ||
     !Number.isSafeInteger(storyId) ||
