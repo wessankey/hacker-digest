@@ -11,9 +11,9 @@ import type {
 } from "./services/summary/schema";
 
 // Longer than the request holding the claim can take to fetch the discussion
-// (20 s) and generate the summary (GENERATION_TIMEOUT_MS, 240 s), but short
-// enough to answer, after fetching the story (5 s), within the page's
-// `maxDuration` of 300 seconds.
+// (DISCUSSION_TIMEOUT_MS) and generate the summary (GENERATION_TIMEOUT_MS), but
+// short enough to answer, after fetching the story (ITEM_TIMEOUT_MS), within the
+// page's `maxDuration`.
 export const WAIT_TIMEOUT_MS = 270_000;
 const POLL_INTERVAL_MS = 2000;
 
@@ -71,9 +71,9 @@ export async function requestCommentSummary(
     return { status: "ineligible", reason: ineligibleReason };
   }
 
-  const claim = await store.claimStory(storyId);
-  const summary = claim
-    ? await generate(story, claim, dependencies)
+  const token = await store.claimStory(storyId);
+  const summary = token
+    ? await generate(story, token, dependencies)
     : await waitForSummary(storyId, dependencies);
   return summary ? { status: "summary", summary } : { status: "failed" };
 }
@@ -93,8 +93,8 @@ async function fetchStory(
 /** Runs after the response, so nothing is left to handle a rejection. */
 async function refresh(story: Story, dependencies: Dependencies) {
   try {
-    const claim = await dependencies.store.claimStory(story.id);
-    if (claim) await generate(story, claim, dependencies);
+    const token = await dependencies.store.claimStory(story.id);
+    if (token) await generate(story, token, dependencies);
   } catch (error) {
     logError("Error refreshing the summary:", error);
   }
@@ -103,7 +103,7 @@ async function refresh(story: Story, dependencies: Dependencies) {
 /** Never rejects, and always gives up the claim. */
 async function generate(
   story: Story,
-  claim: string,
+  token: string,
   { provider, store, summaryService }: Dependencies,
 ): Promise<CommentSummary | undefined> {
   try {
@@ -118,13 +118,13 @@ async function generate(
     // Every comment may be dead or deleted, which leaves nothing to summarize.
     if (comments.length === 0) return undefined;
 
-    return await summaryService.getSummary(story, comments, claim);
+    return await summaryService.generateSummary(story, comments, token);
   } catch (error) {
     logError("Error generating the summary:", error);
     return undefined;
   } finally {
     await store
-      .releaseClaim(story.id, claim)
+      .releaseClaim(story.id, token)
       // The claim then expires by itself.
       .catch((error) => logError("Error releasing the claim:", error));
   }
@@ -143,13 +143,22 @@ async function waitForSummary(
   }: Dependencies,
 ): Promise<CommentSummary | undefined> {
   const deadline = now() + WAIT_TIMEOUT_MS;
+  let pollHasFailed = false;
   for (;;) {
-    // In this order, because the summary is saved before the claim is released:
-    // no claim and then no summary means that the request failed.
-    const claimed = await store.isClaimed(storyId);
-    const saved = await store.getSummary(storyId);
-    if (saved) return saved.content;
-    if (!claimed || now() >= deadline) return undefined;
+    try {
+      // In this order, because the summary is saved before the claim is
+      // released: no claim and then no summary means that the request failed.
+      const claimed = await store.isClaimed(storyId);
+      const saved = await store.getSummary(storyId);
+      if (saved) return saved.content;
+      if (!claimed) return undefined;
+    } catch (error) {
+      // The other request may still be generating. Only the first failure is
+      // logged, as there can be over a hundred.
+      if (!pollHasFailed) logError("Error polling for the summary:", error);
+      pollHasFailed = true;
+    }
+    if (now() >= deadline) return undefined;
 
     await sleep(POLL_INTERVAL_MS);
   }

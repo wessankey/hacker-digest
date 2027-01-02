@@ -9,9 +9,9 @@ import {
   TCommentItem,
 } from "./types";
 
-const ITEM_TIMEOUT_MS = 5000;
+export const ITEM_TIMEOUT_MS = 5000;
 // Longer than for one item: this response holds the whole discussion.
-const DISCUSSION_TIMEOUT_MS = 20_000;
+export const DISCUSSION_TIMEOUT_MS = 20_000;
 
 export class HackerNewsAPIProvider implements HackerNewsProvider {
   private readonly baseUrl = "https://hacker-news.firebaseio.com/v0/";

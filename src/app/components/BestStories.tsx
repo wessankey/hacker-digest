@@ -35,9 +35,9 @@ export function BestStories({ stories }: { stories: Story[] }) {
     setSelectedStory(story);
     setLoading(true);
 
-    let result: SummaryResult = { status: "failed" };
+    let response: SummaryResult = { status: "failed" };
     try {
-      result = await fetchCommentSummary(story.id);
+      response = await fetchCommentSummary(story.id);
     } catch (error) {
       console.error("Error fetching summary:", error);
     }
@@ -45,7 +45,7 @@ export function BestStories({ stories }: { stories: Story[] }) {
     if (request !== latestRequest.current) return;
     setLoading(false);
 
-    setResult(result);
+    setResult(response);
   };
 
   const handleClose = () => {

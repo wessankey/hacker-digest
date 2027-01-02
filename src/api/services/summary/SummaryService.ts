@@ -24,7 +24,7 @@ export class SummaryService implements TSummaryService {
     private readonly store: Pick<SummaryStore, "saveSummary"> = summaryStore,
   ) {}
 
-  async getSummary(story: Story, comments: TCommentItem[], claim: string) {
+  async generateSummary(story: Story, comments: TCommentItem[], token: string) {
     const { prompt, commentIds } = buildPrompt(story.title, comments);
     const generated = await this.generate(prompt);
     if (!generated) return undefined;
@@ -60,7 +60,7 @@ export class SummaryService implements TSummaryService {
         storyCommentCount: story.descendants,
         ...generated.usage,
       },
-      claim,
+      token,
     );
     if (saved) {
       console.log("Summary saved", story.id);

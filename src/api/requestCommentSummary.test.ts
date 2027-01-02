@@ -13,6 +13,10 @@ import {
   WAIT_TIMEOUT_MS,
 } from "./requestCommentSummary";
 import type { Story, TCommentItem } from "./services/hackernews/types";
+import {
+  DISCUSSION_TIMEOUT_MS,
+  ITEM_TIMEOUT_MS,
+} from "./services/hackernews/apiProvider";
 import { CLAIM_SECONDS, type SavedSummary } from "./services/storage";
 import type { CommentSummary } from "./services/summary/schema";
 import { GENERATION_TIMEOUT_MS } from "./services/summary/SummaryService";
@@ -67,7 +71,7 @@ function createFakes({
 }: { hnStory?: Story; saved?: SavedSummary; claimed?: boolean } = {}) {
   const state = {
     saved,
-    claim: claimed ? "another request's" : undefined,
+    token: claimed ? "another request's" : undefined,
     time: NOW,
     tasks: [] as (() => Promise<void>)[],
   };
@@ -82,15 +86,15 @@ function createFakes({
     store: {
       getSummary: mock(async () => state.saved),
       claimStory: mock(async () =>
-        state.claim ? undefined : (state.claim = "mine"),
+        state.token ? undefined : (state.token = "mine"),
       ),
-      isClaimed: mock(async () => !!state.claim),
+      isClaimed: mock(async () => !!state.token),
       releaseClaim: mock(async (_: number, token: string) => {
-        if (state.claim === token) state.claim = undefined;
+        if (state.token === token) state.token = undefined;
       }),
     },
     summaryService: {
-      getSummary: mock(
+      generateSummary: mock(
         async (from: Story): Promise<CommentSummary | undefined> => {
           state.saved = {
             content: newSummary,
@@ -115,7 +119,7 @@ type Fakes = ReturnType<typeof createFakes>;
 function expectNoSummaryGenerated(fakes: Fakes) {
   expect(fakes.runAfterResponse).not.toHaveBeenCalled();
   expect(fakes.provider.getComments).not.toHaveBeenCalled();
-  expect(fakes.summaryService.getSummary).not.toHaveBeenCalled();
+  expect(fakes.summaryService.generateSummary).not.toHaveBeenCalled();
 }
 
 let consoleError: ReturnType<typeof spyOn>;
@@ -160,13 +164,13 @@ describe("requestCommentSummary", () => {
       );
       expect(fakes.provider.getStory).toHaveBeenCalledWith(101);
       expect(fakes.provider.getComments).toHaveBeenCalledWith(story);
-      // getSummary saves under the ID of the story it is given.
-      expect(fakes.summaryService.getSummary).toHaveBeenCalledWith(
+      // generateSummary saves under the ID of the story it is given.
+      expect(fakes.summaryService.generateSummary).toHaveBeenCalledWith(
         story,
         comments,
         "mine",
       );
-      expect(fakes.state.claim).toBeUndefined();
+      expect(fakes.state.token).toBeUndefined();
     });
 
     test.each([
@@ -218,19 +222,21 @@ describe("requestCommentSummary", () => {
       [
         "the generation gives nothing",
         ({ summaryService }) =>
-          summaryService.getSummary.mockResolvedValue(undefined),
+          summaryService.generateSummary.mockResolvedValue(undefined),
       ],
       [
         "the summary can't be saved",
         ({ summaryService }) =>
-          summaryService.getSummary.mockRejectedValue(new Error("no database")),
+          summaryService.generateSummary.mockRejectedValue(
+            new Error("no database"),
+          ),
       ],
     ])("fails and releases its claim when %s", async (_, breakIt) => {
       const fakes = createFakes();
       breakIt(fakes);
 
       expect(await requestCommentSummary(101, fakes)).toEqual(failed);
-      expect(fakes.state.claim).toBeUndefined();
+      expect(fakes.state.token).toBeUndefined();
     });
 
     test("still returns the summary when its claim can't be released", async () => {
@@ -250,7 +256,7 @@ describe("requestCommentSummary", () => {
       expect(await requestCommentSummary(101, fakes)).toEqual(
         summaryResult(oldSummary),
       );
-      expect(fakes.state.claim).toBeUndefined();
+      expect(fakes.state.token).toBeUndefined();
       expectNoSummaryGenerated(fakes);
     });
   });
@@ -267,7 +273,7 @@ describe("requestCommentSummary", () => {
       const fakes = createFakes({ claimed: true });
       during(fakes, 3, () => {
         fakes.state.saved = { content: newSummary, storyCommentCount: 90 };
-        fakes.state.claim = undefined;
+        fakes.state.token = undefined;
       });
 
       expect(await requestCommentSummary(101, fakes)).toEqual(
@@ -281,7 +287,7 @@ describe("requestCommentSummary", () => {
       const fakes = createFakes({ claimed: true });
       fakes.store.isClaimed.mockImplementationOnce(async () => {
         fakes.state.saved = { content: newSummary, storyCommentCount: 90 };
-        fakes.state.claim = undefined;
+        fakes.state.token = undefined;
         return true;
       });
 
@@ -292,7 +298,7 @@ describe("requestCommentSummary", () => {
 
     test("fails without generating when the other request fails", async () => {
       const fakes = createFakes({ claimed: true });
-      during(fakes, 2, () => (fakes.state.claim = undefined));
+      during(fakes, 2, () => (fakes.state.token = undefined));
 
       expect(await requestCommentSummary(101, fakes)).toEqual(failed);
       expect(fakes.store.claimStory).toHaveBeenCalledTimes(1);
@@ -305,9 +311,42 @@ describe("requestCommentSummary", () => {
       expect(await requestCommentSummary(101, fakes)).toEqual(failed);
       const waited = fakes.state.time - NOW;
       expect(waited).toBeGreaterThanOrEqual(WAIT_TIMEOUT_MS);
-      // Less the 5 seconds allowed for fetching the story.
-      expect(waited).toBeLessThan((maxDuration - 5) * 1000);
+      expect(ITEM_TIMEOUT_MS + waited).toBeLessThan(maxDuration * 1000);
       expectNoSummaryGenerated(fakes);
+    });
+
+    test.each(["isClaimed", "getSummary"] as const)(
+      "keeps waiting when %s fails during a poll",
+      async (method) => {
+        const fakes = createFakes({ claimed: true });
+        // The request's first look, which comes before it waits.
+        fakes.store.getSummary.mockResolvedValueOnce(undefined);
+        fakes.store[method].mockRejectedValueOnce(new Error("blip"));
+        during(fakes, 2, () => {
+          fakes.state.saved = { content: newSummary, storyCommentCount: 90 };
+          fakes.state.token = undefined;
+        });
+
+        expect(await requestCommentSummary(101, fakes)).toEqual(
+          summaryResult(newSummary),
+        );
+        expect(fakes.sleep).toHaveBeenCalledTimes(2);
+        expect(consoleError).toHaveBeenCalledWith(
+          "Error polling for the summary:",
+          "blip",
+        );
+      },
+    );
+
+    test("gives up at the deadline, logging once, when every poll fails", async () => {
+      const fakes = createFakes({ claimed: true });
+      fakes.store.isClaimed.mockRejectedValue(new Error("no database"));
+
+      expect(await requestCommentSummary(101, fakes)).toEqual(failed);
+      const waited = fakes.state.time - NOW;
+      expect(waited).toBeGreaterThanOrEqual(WAIT_TIMEOUT_MS);
+      expect(ITEM_TIMEOUT_MS + waited).toBeLessThan(maxDuration * 1000);
+      expect(consoleError).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -369,11 +408,11 @@ describe("requestCommentSummary", () => {
 
       await fakes.state.tasks[0]();
 
-      expect(fakes.state.claim).toBeUndefined();
+      expect(fakes.state.token).toBeUndefined();
       expect(await requestCommentSummary(101, fakes)).toEqual(
         summaryResult(newSummary),
       );
-      expect(fakes.summaryService.getSummary).toHaveBeenCalledTimes(1);
+      expect(fakes.summaryService.generateSummary).toHaveBeenCalledTimes(1);
     });
 
     test("refreshes once when opened twice before the refresh", async () => {
@@ -385,7 +424,7 @@ describe("requestCommentSummary", () => {
       await Promise.all(fakes.state.tasks.map((task) => task()));
       await fakes.state.tasks[1]();
 
-      expect(fakes.summaryService.getSummary).toHaveBeenCalledTimes(1);
+      expect(fakes.summaryService.generateSummary).toHaveBeenCalledTimes(1);
     });
 
     test.each<[string, (fakes: Fakes) => void]>([
@@ -397,7 +436,7 @@ describe("requestCommentSummary", () => {
       [
         "the generation gives nothing",
         ({ summaryService }) =>
-          summaryService.getSummary.mockResolvedValue(undefined),
+          summaryService.generateSummary.mockResolvedValue(undefined),
       ],
       [
         "the story can't be claimed",
@@ -412,16 +451,18 @@ describe("requestCommentSummary", () => {
       // Must not reject: nothing handles it after the response.
       await fakes.state.tasks[0]();
 
-      expect(fakes.state.claim).toBeUndefined();
+      expect(fakes.state.token).toBeUndefined();
       expect(await requestCommentSummary(101, fakes)).toEqual(
         summaryResult(oldSummary),
       );
     });
   });
 
-  test("waits longer than a generation, and a claim outlasts the page", () => {
-    // 20 seconds to fetch the discussion.
-    expect(WAIT_TIMEOUT_MS).toBeGreaterThan(GENERATION_TIMEOUT_MS + 20_000);
+  test("fits a generation in the page's time limit, and waits longer", () => {
+    const generation = DISCUSSION_TIMEOUT_MS + GENERATION_TIMEOUT_MS;
+
+    expect(ITEM_TIMEOUT_MS + generation).toBeLessThan(maxDuration * 1000);
+    expect(WAIT_TIMEOUT_MS).toBeGreaterThan(generation);
     expect(CLAIM_SECONDS).toBeGreaterThan(maxDuration);
   });
 });

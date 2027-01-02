@@ -105,10 +105,10 @@ describe("SummaryService", () => {
     const model = mockModel();
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       comments,
-      "claim",
+      "token",
     );
 
     expect(result).toEqual(answer);
@@ -126,7 +126,7 @@ describe("SummaryService", () => {
         reasoningTokens: 300,
         costUsd: "0.0045405",
       },
-      "claim",
+      "token",
     );
   });
 
@@ -142,10 +142,10 @@ describe("SummaryService", () => {
     mockModel({ gateway });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       comments,
-      "claim",
+      "token",
     );
 
     expect(result).toEqual(answer);
@@ -188,10 +188,10 @@ describe("SummaryService", () => {
     });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       oversized,
-      "claim",
+      "token",
     );
 
     const saved = store.saveSummary.mock.calls[0][0];
@@ -228,10 +228,10 @@ describe("SummaryService", () => {
     });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       comments,
-      "claim",
+      "token",
     );
 
     expect(result).toBeUndefined();
@@ -243,10 +243,10 @@ describe("SummaryService", () => {
     mockModel({ output: { ...answer, keyInsights: [] } });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       comments,
-      "claim",
+      "token",
     );
 
     expect(result?.keyInsights).toEqual([]);
@@ -270,10 +270,10 @@ describe("SummaryService", () => {
     });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       comments,
-      "claim",
+      "token",
     );
 
     expect(result).toEqual(answer);
@@ -285,7 +285,11 @@ describe("SummaryService", () => {
   test("doesn't warn when the model offered no disagreements", async () => {
     mockModel();
 
-    await new SummaryService(fakeStore()).getSummary(story, comments, "claim");
+    await new SummaryService(fakeStore()).generateSummary(
+      story,
+      comments,
+      "token",
+    );
 
     expect(consoleWarn).not.toHaveBeenCalled();
   });
@@ -318,7 +322,7 @@ describe("SummaryService", () => {
       const service = new SummaryService(store);
 
       expect(
-        await service.getSummary(story, comments, "claim"),
+        await service.generateSummary(story, comments, "token"),
       ).toBeUndefined();
       expect(timeout).toHaveBeenCalledWith(GENERATION_TIMEOUT_MS);
       expect(store.saveSummary).not.toHaveBeenCalled();
@@ -336,10 +340,10 @@ describe("SummaryService", () => {
     const store = fakeStore();
     store.saveSummary.mockResolvedValue(false);
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       comments,
-      "claim",
+      "token",
     );
 
     expect(result).toEqual(answer);
@@ -350,10 +354,10 @@ describe("SummaryService", () => {
     mockModel({ output: { ...answer, disagreements: undefined } });
     const store = fakeStore();
 
-    const result = await new SummaryService(store).getSummary(
+    const result = await new SummaryService(store).generateSummary(
       story,
       comments,
-      "claim",
+      "token",
     );
 
     expect(result).toBeUndefined();

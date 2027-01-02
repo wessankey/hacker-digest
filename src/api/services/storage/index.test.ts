@@ -299,6 +299,48 @@ describe("claims", () => {
     expect(await store.saveSummary(newSummary(307), token)).toBe(false);
   });
 
+  describe("made by a statement whose response is lost", () => {
+    const lost = new Error("connection reset");
+    /** Runs the insert, then fails as if the response never arrived. */
+    const losingInserts = (database: object) =>
+      createSummaryStore(
+        () =>
+          ({
+            insert: () => ({
+              values: (values: typeof summaryClaims.$inferInsert) => ({
+                onConflictDoUpdate: () => ({
+                  returning: async () => {
+                    await db.insert(summaryClaims).values(values);
+                    throw lost;
+                  },
+                }),
+              }),
+            }),
+            ...database,
+          }) as unknown as typeof db,
+      );
+
+    test("are released, and the error is passed on", async () => {
+      const unlucky = losingInserts({ delete: db.delete.bind(db) });
+
+      await expect(unlucky.claimStory(310)).rejects.toBe(lost);
+
+      expect(await store.isClaimed(310)).toBe(false);
+    });
+
+    test("pass on the same error when they can't be released", async () => {
+      const unlucky = losingInserts({
+        delete: () => {
+          throw new Error("still down");
+        },
+      });
+
+      await expect(unlucky.claimStory(311)).rejects.toBe(lost);
+
+      expect(await store.isClaimed(311)).toBe(true);
+    });
+  });
+
   test("on one story don't allow saving another's summary", async () => {
     const token = await claim(308);
 

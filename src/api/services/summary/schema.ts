@@ -64,12 +64,12 @@ export type CommentSummary = z.infer<typeof commentSummarySchema>;
 
 export type TSummaryService = {
   /**
-   * Generates a summary and saves it under the given claim on the story.
+   * Generates a summary and saves it with the token of the story's claim.
    * Resolves to nothing if no usable summary could be generated.
    */
-  getSummary: (
+  generateSummary: (
     story: Story,
     comments: TCommentItem[],
-    claim: string,
+    token: string,
   ) => Promise<CommentSummary | undefined>;
 };

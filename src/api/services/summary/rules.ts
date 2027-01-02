@@ -20,7 +20,12 @@ export function getIneligibleReason(
   return undefined;
 }
 
-/** Both counts are Hacker News's own total for the story. */
+/**
+ * Both counts are Hacker News's own total for the story, except that for a
+ * summary saved before that was recorded, `countWhenMade` is the number of
+ * comments sent to the model. That is usually fewer, so such a summary may count
+ * as outdated sooner.
+ */
 export function isOutdated(countWhenMade: number, countNow: number) {
   return (
     countNow - countWhenMade >= MIN_NEW_COMMENTS &&

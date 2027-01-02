@@ -53,7 +53,7 @@ See `.env.example`. Real values come from Vercel: `vercel env pull .env.local`.
 ## Conventions
 
 - Each database query is its own HTTP request in production, so transactions and locks can't span queries. Anything that must be atomic goes in one statement.
-- A request must finish within the page's `maxDuration` (300 s), background refreshes included. `GENERATION_TIMEOUT_MS`, `WAIT_TIMEOUT_MS` and `CLAIM_SECONDS` are set around it: change them together.
+- A request must finish within the page's `maxDuration` (300 s), background refreshes included. `ITEM_TIMEOUT_MS`, `DISCUSSION_TIMEOUT_MS`, `GENERATION_TIMEOUT_MS`, `WAIT_TIMEOUT_MS` and `CLAIM_SECONDS` are set around it: change them together.
 - Pass AI SDK models as AI Gateway strings (`"provider/model"`). Don't add provider packages such as `@ai-sdk/openai`.
 - Don't change the model, prompt or summary schema unless the task explicitly asks for it. They define the app's output.
 - Read the bundled docs before writing framework code: `node_modules/next/dist/docs/` for Next.js and `node_modules/ai/docs/` for the AI SDK. Both changed a lot from older versions.

@@ -85,7 +85,7 @@ function toSelection(summary: NewSummary) {
   ) as Record<keyof typeof summaries.$inferSelect, SQL.Aliased>;
 }
 
-// Each method is a single statement: over Neon's HTTP driver every query is its
+// Claiming, saving and releasing are each a single statement: over Neon's HTTP driver every query is its
 // own request, so no transaction or lock can span two.
 export function createSummaryStore(
   getDatabase: () => PgDatabase<PgQueryResultHKT>,
@@ -93,6 +93,10 @@ export function createSummaryStore(
 ): SummaryStore {
   const heldWith = (storyId: number, token: string) =>
     and(eq(summaryClaims.storyId, storyId), eq(summaryClaims.token, token));
+
+  const releaseClaim = async (storyId: number, token: string) => {
+    await getDatabase().delete(summaryClaims).where(heldWith(storyId, token));
+  };
 
   return {
     async getSummary(storyId) {
@@ -114,11 +118,12 @@ export function createSummaryStore(
     },
 
     async claimStory(storyId) {
-      const [claim] = await getDatabase()
+      const token = crypto.randomUUID();
+      const insert = getDatabase()
         .insert(summaryClaims)
         .values({
           storyId,
-          token: crypto.randomUUID(),
+          token,
           expiresAt: sql`now() + make_interval(secs => ${claimSeconds})`,
         })
         .onConflictDoUpdate({
@@ -130,7 +135,15 @@ export function createSummaryStore(
           setWhere: lte(summaryClaims.expiresAt, sql`now()`),
         })
         .returning({ token: summaryClaims.token });
-      return claim?.token;
+      try {
+        const claims = await insert;
+        return claims.length > 0 ? token : undefined;
+      } catch (error) {
+        // The claim may have been made and only the response lost. Nobody else
+        // knows its token, so it would block the story until it expired.
+        await releaseClaim(storyId, token).catch(() => {});
+        throw error;
+      }
     },
 
     async isClaimed(storyId) {
@@ -146,9 +159,7 @@ export function createSummaryStore(
       return claims.length > 0;
     },
 
-    async releaseClaim(storyId, token) {
-      await getDatabase().delete(summaryClaims).where(heldWith(storyId, token));
-    },
+    releaseClaim,
 
     async saveSummary(summary, token) {
       const database = getDatabase();
