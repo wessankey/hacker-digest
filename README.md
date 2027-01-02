@@ -1,6 +1,10 @@
 # Hacker Digest
 
-Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, key insights that link to the comments behind them, and the disagreements with what each side argues. Each summary also holds the discussion's sentiment, a name and comment references for each side, and a one-line paraphrase of each referenced comment, which the interface doesn't show yet. Summaries are stored in Postgres, so each story is only summarized once. Each summary is saved with the model that wrote it, its token use and its cost. A summary saved in an earlier format is replaced when its story is next opened.
+Hacker Digest shows the current best stories on [Hacker News](https://news.ycombinator.com/best) and, when you open one, uses an LLM to summarize its discussion: a short summary, key insights that link to the comments behind them, and the disagreements with what each side argues. Each summary also holds the discussion's sentiment, a name and comment references for each side, and a one-line paraphrase of each referenced comment, which the interface doesn't show yet. Summaries are stored in Postgres, so readers share one summary per story. Each summary is saved with the model that wrote it, its token use and its cost. A summary saved in an earlier format is replaced when its story is next opened, if the story is still eligible.
+
+A story is given a summary if it is at most 30 days old and has at least 50 comments. Opening a story whose discussion has grown by at least 20 comments and 50% since its summary was made refreshes the summary in the background, while the reader sees the old one. A story that stops being eligible keeps its summary, unless that is in an earlier format, which can't be shown and counts as none. The limits are in `src/api/services/summary/rules.ts`.
+
+Only one request generates a story's summary at a time: it claims the story in the `summary_claims` table, and others wait for its result. A claim left by a crash expires after about five minutes, and until then the story can't be given a new summary.
 
 The model is set in `src/api/services/summary/model.ts`. Changing it affects new summaries only.
 

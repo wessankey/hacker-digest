@@ -8,8 +8,9 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createSummaryStore, type NewSummary } from "./index";
-import { summaries } from "./schema";
+import { maxDuration } from "@/app/page";
+import { CLAIM_SECONDS, createSummaryStore, type NewSummary } from "./index";
+import { summaries, summaryClaims } from "./schema";
 
 const migrationsFolder = path.join(import.meta.dir, "../../../../drizzle");
 
@@ -21,6 +22,7 @@ const newSummary = (
   content: commentSummary,
   model: "provider/model",
   commentCount: 7,
+  storyCommentCount: 9,
   inputTokens: 1200,
   outputTokens: 345,
   reasoningTokens: 300,
@@ -62,6 +64,22 @@ const insertOldRow = (
 const client = new PGlite();
 const db = drizzle(client);
 const store = createSummaryStore(() => db);
+/** Its claims have expired by the next query, as if its request had crashed. */
+const crashing = createSummaryStore(() => db, 0);
+
+const claim = async (storyId: number, from = store) => {
+  const token = await from.claimStory(storyId);
+  if (!token) throw new Error(`Story ${storyId} is already claimed`);
+  return token;
+};
+
+/** Saves a summary as a request does: claim, save, release. */
+const save = async (summary: NewSummary) => {
+  const token = await claim(summary.storyId);
+  const saved = await store.saveSummary(summary, token);
+  await store.releaseClaim(summary.storyId, token);
+  return saved;
+};
 
 beforeAll(async () => {
   // The committed migrations, so that the tests run against the real schema.
@@ -82,14 +100,17 @@ const rowFor = async (storyId: number) => {
 
 describe("summary store", () => {
   test("reads back a saved summary", async () => {
-    await store.saveSummary(newSummary(101));
+    await save(newSummary(101));
 
-    expect(await store.getSummary(101)).toEqual(commentSummary);
+    expect(await store.getSummary(101)).toEqual({
+      content: commentSummary,
+      storyCommentCount: 9,
+    });
   });
 
   test("stores the model, comment count, tokens, cost and creation time", async () => {
     const before = Date.now();
-    await store.saveSummary(newSummary(102, { commentCount: 42 }));
+    await save(newSummary(102, { commentCount: 42 }));
 
     const row = await rowFor(102);
     expect(row).toEqual({
@@ -107,7 +128,7 @@ describe("summary store", () => {
       reasoningTokens: null,
       costUsd: null,
     };
-    await store.saveSummary(newSummary(104, unknown));
+    await save(newSummary(104, unknown));
 
     expect(await rowFor(104)).toMatchObject(unknown);
   });
@@ -116,19 +137,34 @@ describe("summary store", () => {
     expect(await store.getSummary(999)).toBeUndefined();
   });
 
-  test("keeps the first summary when a story is saved twice", async () => {
-    await store.saveSummary(newSummary(103, { model: "a/first" }));
-    await store.saveSummary(
-      newSummary(103, {
-        content: { ...commentSummary, summary: ["Later."] },
-        model: "b/second",
-        commentCount: 2,
-      }),
-    );
+  test("falls back to the comments sent when the story's total is unknown", async () => {
+    await save(newSummary(110, { commentCount: 60, storyCommentCount: null }));
 
-    expect(await rowFor(103)).toMatchObject(
-      newSummary(103, { model: "a/first" }),
-    );
+    expect((await store.getSummary(110))?.storyCommentCount).toBe(60);
+  });
+
+  test("replaces an existing summary, with all of its record", async () => {
+    await save(newSummary(103, { model: "a/first" }));
+    await db
+      .update(summaries)
+      .set({ createdAt: new Date("2026-01-01T00:00:00Z") })
+      .where(eq(summaries.storyId, 103));
+    const second = newSummary(103, {
+      content: { ...commentSummary, summary: ["Later."] },
+      model: "b/second",
+      commentCount: 80,
+      storyCommentCount: 90,
+      inputTokens: null,
+      outputTokens: 1,
+      reasoningTokens: 2,
+      costUsd: "0.5",
+    });
+
+    expect(await save(second)).toBe(true);
+
+    const row = await rowFor(103);
+    expect(row).toEqual({ ...second, createdAt: expect.any(Date) });
+    expect(row.createdAt.getTime()).toBeGreaterThan(Date.parse("2026-01-02"));
   });
 
   describe.each<[string, number, number, object]>([
@@ -144,7 +180,7 @@ describe("summary store", () => {
     test("replaces it, with all of its record", async () => {
       await insertOldRow(db, replacedId, content);
 
-      await store.saveSummary(newSummary(replacedId));
+      await save(newSummary(replacedId));
 
       const row = await rowFor(replacedId);
       expect(row).toEqual({
@@ -152,7 +188,9 @@ describe("summary store", () => {
         createdAt: expect.any(Date),
       });
       expect(row.createdAt.getTime()).toBeGreaterThan(Date.parse("2026-01-02"));
-      expect(await store.getSummary(replacedId)).toEqual(commentSummary);
+      expect((await store.getSummary(replacedId))?.content).toEqual(
+        commentSummary,
+      );
     });
   });
 
@@ -174,40 +212,144 @@ describe("summary store", () => {
   ])(
     "replaces any summary it can't read, such as one with %s",
     async (_, id, broken) => {
-      await store.saveSummary(newSummary(id, { content: broken }));
+      await save(newSummary(id, { content: broken }));
       expect(await store.getSummary(id)).toBeUndefined();
 
-      await store.saveSummary(newSummary(id));
+      await save(newSummary(id));
 
-      expect(await store.getSummary(id)).toEqual(commentSummary);
+      expect((await store.getSummary(id))?.content).toEqual(commentSummary);
     },
   );
-
-  test("doesn't overwrite a summary saved while replacing an old one", async () => {
-    await store.saveSummary(newSummary(107, { model: "a/winner" }));
-    // A store that read the old row just before the winner replaced it.
-    const behind = createSummaryStore(
-      () =>
-        ({
-          select: () => ({
-            from: () => ({ where: async () => [{ content: firstContent }] }),
-          }),
-          insert: db.insert.bind(db),
-        }) as unknown as typeof db,
-    );
-
-    await behind.saveSummary(newSummary(107, { model: "b/loser" }));
-
-    expect(await rowFor(107)).toMatchObject({ model: "a/winner" });
-  });
 
   test("accepts a story ID too large for a 32-bit integer", async () => {
     expect(await store.getSummary(3_000_000_000)).toBeUndefined();
   });
 });
 
+describe("claims", () => {
+  // A second instance of the app, which shares only the database.
+  const other = createSummaryStore(() => db);
+
+  test("gives a story to one of several simultaneous requests", async () => {
+    const tokens = await Promise.all(
+      [store, other, store, other].map((each) => each.claimStory(301)),
+    );
+
+    expect(tokens.filter(Boolean)).toHaveLength(1);
+    expect(await other.isClaimed(301)).toBe(true);
+    expect(await other.isClaimed(302)).toBe(false);
+    expect(await other.claimStory(302)).toBeString();
+  });
+
+  test("can be made again after a release", async () => {
+    const first = await claim(303);
+
+    await store.releaseClaim(303, first);
+
+    expect(await store.isClaimed(303)).toBe(false);
+    expect(await claim(303, other)).not.toBe(first);
+  });
+
+  test("outlast the page's time limit, by the database's clock", async () => {
+    await claim(304);
+
+    const [row] = await db
+      .select({
+        seconds: sql<string>`extract(epoch from ${summaryClaims.expiresAt} - now())`,
+      })
+      .from(summaryClaims)
+      .where(eq(summaryClaims.storyId, 304));
+    expect(Number(row.seconds)).toBeGreaterThan(maxDuration);
+    expect(Number(row.seconds)).toBeLessThanOrEqual(CLAIM_SECONDS);
+  });
+
+  test("can be taken over once expired, by only one request", async () => {
+    await claim(305, crashing);
+    expect(await store.isClaimed(305)).toBe(false);
+
+    const tokens = await Promise.all(
+      [store, other].map((each) => each.claimStory(305)),
+    );
+
+    expect(tokens.filter(Boolean)).toHaveLength(1);
+  });
+
+  test("taken over leave the old holder unable to save or release", async () => {
+    const stale = await claim(306, crashing);
+    const current = await claim(306, other);
+
+    expect(await crashing.saveSummary(newSummary(306), stale)).toBe(false);
+    expect(await store.getSummary(306)).toBeUndefined();
+    await crashing.releaseClaim(306, stale);
+    expect(await store.isClaimed(306)).toBe(true);
+
+    expect(
+      await other.saveSummary(newSummary(306, { model: "b/new" }), current),
+    ).toBe(true);
+    expect(
+      await crashing.saveSummary(newSummary(306, { model: "a/old" }), stale),
+    ).toBe(false);
+    expect(await rowFor(306)).toMatchObject({ model: "b/new" });
+  });
+
+  test("released leave the holder unable to save", async () => {
+    const token = await claim(307);
+    await store.releaseClaim(307, token);
+
+    expect(await store.saveSummary(newSummary(307), token)).toBe(false);
+  });
+
+  describe("made by a statement whose response is lost", () => {
+    const lost = new Error("connection reset");
+    /** Runs the insert, then fails as if the response never arrived. */
+    const losingInserts = (database: object) =>
+      createSummaryStore(
+        () =>
+          ({
+            insert: () => ({
+              values: (values: typeof summaryClaims.$inferInsert) => ({
+                onConflictDoUpdate: () => ({
+                  returning: async () => {
+                    await db.insert(summaryClaims).values(values);
+                    throw lost;
+                  },
+                }),
+              }),
+            }),
+            ...database,
+          }) as unknown as typeof db,
+      );
+
+    test("are released, and the error is passed on", async () => {
+      const unlucky = losingInserts({ delete: db.delete.bind(db) });
+
+      await expect(unlucky.claimStory(310)).rejects.toBe(lost);
+
+      expect(await store.isClaimed(310)).toBe(false);
+    });
+
+    test("pass on the same error when they can't be released", async () => {
+      const unlucky = losingInserts({
+        delete: () => {
+          throw new Error("still down");
+        },
+      });
+
+      await expect(unlucky.claimStory(311)).rejects.toBe(lost);
+
+      expect(await store.isClaimed(311)).toBe(true);
+    });
+  });
+
+  test("on one story don't allow saving another's summary", async () => {
+    const token = await claim(308);
+
+    expect(await store.saveSummary(newSummary(309), token)).toBe(false);
+  });
+});
+
 describe("migrations", () => {
-  test("keep existing summaries, with unknown tokens and cost", async () => {
+  test("keep existing summaries, with unknown tokens, cost and story total", async () => {
     const folder = await mkdtemp(path.join(tmpdir(), "migrations-"));
     const client = new PGlite();
     const database = drizzle(client);
@@ -230,6 +372,7 @@ describe("migrations", () => {
           model: "old/model",
           createdAt: new Date("2026-01-01T00:00:00Z"),
           commentCount: 3,
+          storyCommentCount: null,
           inputTokens: null,
           outputTokens: null,
           reasoningTokens: null,

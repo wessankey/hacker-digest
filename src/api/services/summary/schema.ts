@@ -63,9 +63,13 @@ export const commentSummarySchema = z.object({
 export type CommentSummary = z.infer<typeof commentSummarySchema>;
 
 export type TSummaryService = {
-  getSummary: (
+  /**
+   * Generates a summary and saves it with the token of the story's claim.
+   * Resolves to nothing if no usable summary could be generated.
+   */
+  generateSummary: (
     story: Story,
     comments: TCommentItem[],
+    token: string,
   ) => Promise<CommentSummary | undefined>;
-  getCachedSummary: (storyId: number) => Promise<CommentSummary | undefined>;
 };
