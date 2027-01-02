@@ -1,8 +1,13 @@
 import { neon } from "@neondatabase/serverless";
-import { eq, getTableColumns, sql } from "drizzle-orm";
+import { eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-http";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { CommentSummary, commentSummarySchema } from "../summary/schema";
+import {
+  CommentSummary,
+  commentSummarySchema,
+  SentimentLabel,
+  SummaryRecord,
+} from "../summary/schema";
 import { summaries } from "./schema";
 
 /** What writing a summary used and cost. Null where unknown. */
@@ -22,7 +27,12 @@ export type NewSummary = SummaryUsage & {
 
 export type SummaryStore = {
   /** Resolves to nothing for a summary that isn't in the current format. */
-  getSummary: (storyId: number) => Promise<CommentSummary | undefined>;
+  getSummary: (storyId: number) => Promise<SummaryRecord | undefined>;
+  /**
+   * The sentiments of all these stories, read in one query. Leaves out a story
+   * without a summary in the current format.
+   */
+  getSentiments: (storyIds: number[]) => Promise<Map<number, SentimentLabel>>;
   /**
    * Replaces a summary that isn't in the current format. Does nothing if the
    * story already has one that is, whichever model wrote it.
@@ -42,19 +52,40 @@ export function createSummaryStore(
 ): SummaryStore {
   const findRow = async (storyId: number) => {
     const [row] = await getDatabase()
-      .select({ content: summaries.content })
+      .select({
+        content: summaries.content,
+        model: summaries.model,
+        createdAt: summaries.createdAt,
+        commentCount: summaries.commentCount,
+      })
       .from(summaries)
       .where(eq(summaries.storyId, storyId));
     return row;
   };
-  // The one test of the format, for both reading and replacing.
+  // The one test of the format, for reading, listing and replacing.
   const parseCurrentFormat = (content: unknown) =>
     commentSummarySchema.safeParse(content).data;
 
   return {
     async getSummary(storyId) {
       const row = await findRow(storyId);
-      return row && parseCurrentFormat(row.content);
+      const content = row && parseCurrentFormat(row.content);
+      return content && { ...row, content };
+    },
+
+    async getSentiments(storyIds) {
+      const sentiments = new Map<number, SentimentLabel>();
+      if (storyIds.length === 0) return sentiments;
+
+      const rows = await getDatabase()
+        .select({ storyId: summaries.storyId, content: summaries.content })
+        .from(summaries)
+        .where(inArray(summaries.storyId, storyIds));
+      for (const { storyId, content } of rows) {
+        const summary = parseCurrentFormat(content);
+        if (summary) sentiments.set(storyId, summary.sentiment.label);
+      }
+      return sentiments;
     },
 
     async saveSummary(summary) {

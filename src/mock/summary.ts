@@ -1,4 +1,8 @@
-import { CommentSummary } from "@/api/services/summary/schema";
+import type {
+  CommentSummary,
+  SentimentLabel,
+  SummaryRecord,
+} from "@/api/services/summary/schema";
 
 export const commentSummary: CommentSummary = {
   summary: [
@@ -58,3 +62,90 @@ export const commentSummary: CommentSummary = {
     },
   ],
 };
+
+/** As when the model leaves out the paraphrase of a comment it referenced. */
+const missingParaphrase: CommentSummary = {
+  ...commentSummary,
+  commentParaphrases: commentSummary.commentParaphrases.filter(
+    ({ commentId }) => commentId !== 42342590,
+  ),
+};
+
+const onlyParagraphs: CommentSummary = {
+  ...commentSummary,
+  keyInsights: [],
+  disagreements: [],
+  commentParaphrases: [],
+};
+
+const saved = (
+  content: CommentSummary,
+  label: SentimentLabel,
+  reason: string,
+  createdAt: string,
+  commentCount: number,
+): SummaryRecord => ({
+  content: { ...content, sentiment: { label, reason } },
+  model: "google/gemini-4-neon",
+  createdAt: new Date(createdAt),
+  commentCount,
+});
+
+/**
+ * The saved summaries of the mock stories, by story ID. They describe the one
+ * mock discussion, which every mock story borrows. "Timemap.org" has none, so
+ * opening it generates one.
+ */
+export const savedSummaries = new Map<number, SummaryRecord>([
+  [
+    42342382,
+    saved(
+      commentSummary,
+      "positive",
+      "Commenters enjoy the joke and play along with it.",
+      "2024-12-06T21:00:00Z",
+      341,
+    ),
+  ],
+  [
+    42367649,
+    saved(
+      missingParaphrase,
+      "neutral",
+      "Commenters trade jokes and reference notes without taking a side.",
+      "2024-12-09T20:00:00Z",
+      498,
+    ),
+  ],
+  [
+    42363727,
+    saved(
+      commentSummary,
+      "negative",
+      "Commenters worry that their own keys have been exposed.",
+      "2024-12-09T12:00:00Z",
+      447,
+    ),
+  ],
+  [
+    42378488,
+    saved(
+      onlyParagraphs,
+      "positive",
+      "Commenters are glad to see it and have little to add.",
+      "2024-12-10T22:00:00Z",
+      431,
+    ),
+  ],
+  [
+    42368604,
+    saved(
+      commentSummary,
+      "negative",
+      "Most commenters expect the keys on the site to be misused.",
+      "2024-12-10T01:00:00Z",
+      // More than Hacker News now counts, as when comments have been deleted.
+      991,
+    ),
+  ],
+]);

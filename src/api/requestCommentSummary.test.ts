@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 import { requestCommentSummary } from "./requestCommentSummary";
 import type { Story, TCommentItem } from "./services/hackernews/types";
-import type { CommentSummary } from "./services/summary/schema";
+import type { SummaryRecord } from "./services/summary/schema";
 
 const story: Story = {
   by: "alice",
@@ -32,15 +32,20 @@ const comments: TCommentItem[] = [
   },
 ];
 
-const summary: CommentSummary = {
-  summary: ["First.", "Second."],
-  sentiment: { label: "neutral", reason: "Balanced." },
-  keyInsights: [{ text: "One", commentIds: [201] }],
-  disagreements: [],
-  commentParaphrases: [{ commentId: 201, paraphrase: "Says one." }],
+const summary: SummaryRecord = {
+  content: {
+    summary: ["First.", "Second."],
+    sentiment: { label: "neutral", reason: "Balanced." },
+    keyInsights: [{ text: "One", commentIds: [201] }],
+    disagreements: [],
+    commentParaphrases: [{ commentId: 201, paraphrase: "Says one." }],
+  },
+  model: "provider/model",
+  createdAt: new Date("2026-12-30T08:00:00Z"),
+  commentCount: 1,
 };
 
-function createFakes({ cached }: { cached?: CommentSummary } = {}) {
+function createFakes({ cached }: { cached?: SummaryRecord } = {}) {
   return {
     provider: {
       getStory: mock(async (id: number) =>

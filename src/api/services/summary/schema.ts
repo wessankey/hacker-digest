@@ -62,10 +62,23 @@ export const commentSummarySchema = z.object({
 
 export type CommentSummary = z.infer<typeof commentSummarySchema>;
 
+export type SentimentLabel = CommentSummary["sentiment"]["label"];
+
+/** A summary with when and how it was written. */
+export type SummaryRecord = {
+  content: CommentSummary;
+  model: string;
+  createdAt: Date;
+  /** The number of comments sent to the model. */
+  commentCount: number;
+};
+
 export type TSummaryService = {
   getSummary: (
     story: Story,
     comments: TCommentItem[],
-  ) => Promise<CommentSummary | undefined>;
-  getCachedSummary: (storyId: number) => Promise<CommentSummary | undefined>;
+  ) => Promise<SummaryRecord | undefined>;
+  getCachedSummary: (storyId: number) => Promise<SummaryRecord | undefined>;
+  /** Only reads saved summaries. Leaves out a story that has none. */
+  getSentiments: (storyIds: number[]) => Promise<Map<number, SentimentLabel>>;
 };

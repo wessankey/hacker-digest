@@ -14,7 +14,7 @@ import {
 import type { TCommentItem } from "../hackernews/types";
 import type { NewSummary } from "../storage";
 import { SUMMARY_MODEL } from "./model";
-import type { CommentSummary } from "./schema";
+import type { CommentSummary, SummaryRecord } from "./schema";
 import { GENERATION_TIMEOUT_MS, SummaryService } from "./SummaryService";
 
 const story = {
@@ -81,6 +81,7 @@ function mockModel({
 }
 
 const fakeStore = () => ({
+  getSentiments: mock(async () => new Map()),
   getSummary: mock(async () => undefined),
   saveSummary: mock(async (saved: NewSummary) => void saved),
 });
@@ -101,16 +102,41 @@ afterEach(() => {
 
 describe("SummaryService", () => {
   test("returns the stored summary for the story", async () => {
+    const record: SummaryRecord = {
+      content: commentSummary,
+      model: "old/model",
+      createdAt: new Date("2026-12-30T08:00:00Z"),
+      commentCount: 42,
+    };
     const store = {
+      ...fakeStore(),
       getSummary: mock(async (storyId: number) =>
-        storyId === 101 ? commentSummary : undefined,
+        storyId === 101 ? record : undefined,
       ),
-      saveSummary: mock(async () => {}),
     };
     const service = new SummaryService(store);
 
-    expect(await service.getCachedSummary(101)).toEqual(commentSummary);
+    expect(await service.getCachedSummary(101)).toEqual(record);
     expect(await service.getCachedSummary(102)).toBeUndefined();
+  });
+
+  test("returns a new summary with its model, comment count and creation time", async () => {
+    mockModel();
+    const before = Date.now();
+
+    const result = await new SummaryService(fakeStore()).getSummary(
+      story,
+      comments,
+    );
+
+    expect(result).toEqual({
+      content: answer,
+      model: SUMMARY_MODEL,
+      commentCount: 2,
+      createdAt: expect.any(Date),
+    });
+    expect(result!.createdAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(result!.createdAt.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   test("saves the summary with its model, comment count, tokens and cost", async () => {
@@ -119,7 +145,7 @@ describe("SummaryService", () => {
 
     const result = await new SummaryService(store).getSummary(story, comments);
 
-    expect(result).toEqual(answer);
+    expect(result?.content).toEqual(answer);
     expect(model.doGenerateCalls).toHaveLength(1);
     expect(store.saveSummary).toHaveBeenCalledWith({
       storyId: 101,
@@ -147,7 +173,7 @@ describe("SummaryService", () => {
 
     const result = await new SummaryService(store).getSummary(story, comments);
 
-    expect(result).toEqual(answer);
+    expect(result?.content).toEqual(answer);
     expect(store.saveSummary.mock.calls[0][0].costUsd).toBeNull();
   });
 
@@ -206,7 +232,8 @@ describe("SummaryService", () => {
       saved.content.commentParaphrases.map(({ commentId }) => commentId),
     ).toEqual([1000, 1001, 1002]);
     expect(consoleWarn).not.toHaveBeenCalled();
-    expect(result).toBe(saved.content);
+    expect(result?.content).toBe(saved.content);
+    expect(result?.commentCount).toBe(saved.commentCount);
     expect(saved.commentCount).toBeGreaterThan(0);
     expect(saved.commentCount).toBeLessThan(oversized.length);
   });
@@ -236,7 +263,7 @@ describe("SummaryService", () => {
 
     const result = await new SummaryService(store).getSummary(story, comments);
 
-    expect(result?.keyInsights).toEqual([]);
+    expect(result?.content.keyInsights).toEqual([]);
     expect(store.saveSummary).toHaveBeenCalledTimes(1);
   });
 
@@ -259,7 +286,7 @@ describe("SummaryService", () => {
 
     const result = await new SummaryService(store).getSummary(story, comments);
 
-    expect(result).toEqual(answer);
+    expect(result?.content).toEqual(answer);
     expect(store.saveSummary).toHaveBeenCalledTimes(1);
     expect(consoleWarn).toHaveBeenCalledTimes(1);
     expect(consoleError).not.toHaveBeenCalled();

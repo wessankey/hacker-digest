@@ -81,10 +81,19 @@ const rowFor = async (storyId: number) => {
 };
 
 describe("summary store", () => {
-  test("reads back a saved summary", async () => {
-    await store.saveSummary(newSummary(101));
+  test("reads back a saved summary with its model, comment count and age", async () => {
+    const before = Date.now();
+    await store.saveSummary(newSummary(101, { commentCount: 42 }));
 
-    expect(await store.getSummary(101)).toEqual(commentSummary);
+    const record = await store.getSummary(101);
+    expect(record).toEqual({
+      content: commentSummary,
+      model: "provider/model",
+      commentCount: 42,
+      createdAt: expect.any(Date),
+    });
+    // A minute of slack for any clock difference with the database.
+    expect(Math.abs(record!.createdAt.getTime() - before)).toBeLessThan(60_000);
   });
 
   test("stores the model, comment count, tokens, cost and creation time", async () => {
@@ -152,7 +161,9 @@ describe("summary store", () => {
         createdAt: expect.any(Date),
       });
       expect(row.createdAt.getTime()).toBeGreaterThan(Date.parse("2026-01-02"));
-      expect(await store.getSummary(replacedId)).toEqual(commentSummary);
+      expect((await store.getSummary(replacedId))?.content).toEqual(
+        commentSummary,
+      );
     });
   });
 
@@ -179,7 +190,7 @@ describe("summary store", () => {
 
       await store.saveSummary(newSummary(id));
 
-      expect(await store.getSummary(id)).toEqual(commentSummary);
+      expect((await store.getSummary(id))?.content).toEqual(commentSummary);
     },
   );
 
@@ -203,6 +214,44 @@ describe("summary store", () => {
 
   test("accepts a story ID too large for a 32-bit integer", async () => {
     expect(await store.getSummary(3_000_000_000)).toBeUndefined();
+  });
+});
+
+describe("saved sentiments", () => {
+  const withSentiment = (label: "positive" | "neutral" | "negative") => ({
+    content: { ...commentSummary, sentiment: { label, reason: "So." } },
+  });
+
+  test("reads those of several stories in one query, leaving out the rest", async () => {
+    await store.saveSummary(newSummary(301, withSentiment("negative")));
+    await store.saveSummary(newSummary(302, withSentiment("neutral")));
+    await store.saveSummary(newSummary(303, withSentiment("positive")));
+    await insertOldRow(db, 304);
+    await insertOldRow(db, 305, wes40Content);
+    let queries = 0;
+    const counting = createSummaryStore(() => {
+      queries++;
+      return db;
+    });
+
+    // 303 isn't asked for, and 399 has no summary.
+    const sentiments = await counting.getSentiments([301, 302, 304, 305, 399]);
+
+    expect(sentiments).toEqual(
+      new Map([
+        [301, "negative"],
+        [302, "neutral"],
+      ]),
+    );
+    expect(queries).toBe(1);
+  });
+
+  test("needs no database when there are no stories", async () => {
+    const unavailable = createSummaryStore(() => {
+      throw new Error("no database");
+    });
+
+    expect(await unavailable.getSentiments([])).toEqual(new Map());
   });
 });
 
