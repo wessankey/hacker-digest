@@ -85,8 +85,8 @@ function toSelection(summary: NewSummary) {
   ) as Record<keyof typeof summaries.$inferSelect, SQL.Aliased>;
 }
 
-// Claiming, saving and releasing are each a single statement: over Neon's HTTP driver every query is its
-// own request, so no transaction or lock can span two.
+// Claiming, saving and releasing are each a single statement: over Neon's HTTP
+// driver every query is its own request, so no transaction or lock can span two.
 export function createSummaryStore(
   getDatabase: () => PgDatabase<PgQueryResultHKT>,
   claimSeconds = CLAIM_SECONDS,
