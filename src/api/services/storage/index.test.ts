@@ -28,18 +28,34 @@ const newSummary = (
   ...overrides,
 });
 
-const oldContent = {
+const firstContent = {
   summary: ["An old paragraph."],
   keyInsights: ["An old insight."],
   sentiment: "neutral",
   justification: "Balanced.",
 };
 
-/** A row written before the summary format changed. */
-const insertOldRow = (database: typeof db, storyId: number) =>
+/** The format of WES-40, without sentiment, paraphrases or named sides. */
+const wes40Content = {
+  summary: ["A WES-40 paragraph."],
+  keyInsights: [{ text: "A WES-40 insight.", commentIds: [1, 2] }],
+  disagreements: [
+    {
+      question: "Which is better?",
+      sides: [{ argument: "This one." }, { argument: "That one." }],
+    },
+  ],
+};
+
+/** A row written in an earlier format, the first one by default. */
+const insertOldRow = (
+  database: typeof db,
+  storyId: number,
+  content: object = firstContent,
+) =>
   database.execute(sql`
     INSERT INTO summaries (story_id, content, model, created_at, comment_count)
-    VALUES (${storyId}, ${JSON.stringify(oldContent)}::jsonb, 'old/model',
+    VALUES (${storyId}, ${JSON.stringify(content)}::jsonb, 'old/model',
       '2026-01-01T00:00:00Z', 3)
   `);
 
@@ -115,20 +131,29 @@ describe("summary store", () => {
     );
   });
 
-  test("treats a summary in the old format as none", async () => {
-    await insertOldRow(db, 105);
+  describe.each<[string, number, number, object]>([
+    ["first", 105, 106, firstContent],
+    ["WES-40", 108, 109, wes40Content],
+  ])("given a summary in the %s format", (_, id, replacedId, content) => {
+    test("treats it as none", async () => {
+      await insertOldRow(db, id, content);
 
-    expect(await store.getSummary(105)).toBeUndefined();
-  });
+      expect(await store.getSummary(id)).toBeUndefined();
+    });
 
-  test("replaces a summary in the old format, with all of its record", async () => {
-    await insertOldRow(db, 106);
+    test("replaces it, with all of its record", async () => {
+      await insertOldRow(db, replacedId, content);
 
-    await store.saveSummary(newSummary(106));
+      await store.saveSummary(newSummary(replacedId));
 
-    const row = await rowFor(106);
-    expect(row).toEqual({ ...newSummary(106), createdAt: expect.any(Date) });
-    expect(row.createdAt.getTime()).toBeGreaterThan(Date.parse("2026-01-02"));
+      const row = await rowFor(replacedId);
+      expect(row).toEqual({
+        ...newSummary(replacedId),
+        createdAt: expect.any(Date),
+      });
+      expect(row.createdAt.getTime()).toBeGreaterThan(Date.parse("2026-01-02"));
+      expect(await store.getSummary(replacedId)).toEqual(commentSummary);
+    });
   });
 
   test.each<[string, number, CommentSummary]>([
@@ -137,7 +162,12 @@ describe("summary store", () => {
       201,
       {
         ...commentSummary,
-        disagreements: [{ question: "Why?", sides: [{ argument: "So." }] }],
+        disagreements: [
+          {
+            question: "Why?",
+            sides: [{ name: "Side", argument: "So.", commentIds: [1] }],
+          },
+        ],
       },
     ],
     ["no paragraphs", 202, { ...commentSummary, summary: [] }],
@@ -160,7 +190,7 @@ describe("summary store", () => {
       () =>
         ({
           select: () => ({
-            from: () => ({ where: async () => [{ content: oldContent }] }),
+            from: () => ({ where: async () => [{ content: firstContent }] }),
           }),
           insert: db.insert.bind(db),
         }) as unknown as typeof db,
@@ -196,7 +226,7 @@ describe("migrations", () => {
       expect(await database.select().from(summaries)).toEqual([
         {
           storyId: 1,
-          content: oldContent as unknown as CommentSummary,
+          content: firstContent as unknown as CommentSummary,
           model: "old/model",
           createdAt: new Date("2026-01-01T00:00:00Z"),
           commentCount: 3,

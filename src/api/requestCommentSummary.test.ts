@@ -34,8 +34,10 @@ const comments: TCommentItem[] = [
 
 const summary: CommentSummary = {
   summary: ["First.", "Second."],
+  sentiment: { label: "neutral", reason: "Balanced." },
   keyInsights: [{ text: "One", commentIds: [201] }],
   disagreements: [],
+  commentParaphrases: [{ commentId: 201, paraphrase: "Says one." }],
 };
 
 function createFakes({ cached }: { cached?: CommentSummary } = {}) {

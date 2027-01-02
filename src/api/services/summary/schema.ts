@@ -8,6 +8,12 @@ export const commentSummarySchema = z.object({
     .array(z.string())
     .min(1)
     .describe("A short account of the discussion, one paragraph per item."),
+  sentiment: z
+    .object({
+      label: z.enum(["positive", "neutral", "negative"]),
+      reason: z.string().describe("One short sentence on why."),
+    })
+    .describe("The overall tone of the whole discussion."),
   keyInsights: z
     .array(
       z.object({
@@ -27,13 +33,31 @@ export const commentSummarySchema = z.object({
         sides: z
           .array(
             z.object({
+              name: z
+                .string()
+                .describe("A name for this side, in a few words."),
               argument: z.string().describe("What this side argues."),
+              commentIds: z
+                .array(z.number())
+                .describe("The id of each comment that argues this side."),
             }),
           )
           .min(2),
       }),
     )
     .describe("Empty if commenters don't disagree."),
+  // One list for the whole summary, so that a comment referenced more than once
+  // is paraphrased once. It comes last, when the model has chosen its references.
+  commentParaphrases: z
+    .array(
+      z.object({
+        commentId: z.number().describe("The id of a referenced comment."),
+        paraphrase: z.string().describe("What the comment says, in one line."),
+      }),
+    )
+    .describe(
+      "One for each comment referenced by a key insight or a side, and no others.",
+    ),
 });
 
 export type CommentSummary = z.infer<typeof commentSummarySchema>;

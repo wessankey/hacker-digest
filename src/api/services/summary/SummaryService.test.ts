@@ -40,8 +40,13 @@ const comments = [comment(201, "One comment"), comment(202, "Another comment")];
 
 const answer: CommentSummary = {
   summary: ["A paragraph."],
+  sentiment: { label: "neutral", reason: "Balanced." },
   keyInsights: [{ text: "A point.", commentIds: [201, 202] }],
   disagreements: [],
+  commentParaphrases: [
+    { commentId: 201, paraphrase: "Says one thing." },
+    { commentId: 202, paraphrase: "Says another." },
+  ],
 };
 
 /** Makes the service's model give `output`, with the gateway's metadata. */
@@ -81,13 +86,16 @@ const fakeStore = () => ({
 });
 
 let consoleError: ReturnType<typeof spyOn>;
+let consoleWarn: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
   consoleError = spyOn(console, "error").mockImplementation(() => {});
+  consoleWarn = spyOn(console, "warn").mockImplementation(() => {});
 });
 
 afterEach(() => {
   consoleError.mockRestore();
+  consoleWarn.mockRestore();
   globalThis.AI_SDK_DEFAULT_PROVIDER = undefined;
 });
 
@@ -156,6 +164,25 @@ describe("SummaryService", () => {
           { text: "Kept.", commentIds: [1000, 1149, 5, 1000] },
           { text: "Dropped.", commentIds: [1149] },
         ],
+        disagreements: [
+          {
+            question: "Kept?",
+            sides: [
+              { name: "Yes", argument: "Yes.", commentIds: [1001, 1149] },
+              { name: "No", argument: "No.", commentIds: [5, 1002] },
+            ],
+          },
+          {
+            question: "Dropped?",
+            sides: [
+              { name: "Yes", argument: "Yes.", commentIds: [1003] },
+              { name: "No", argument: "No.", commentIds: [1149] },
+            ],
+          },
+        ],
+        commentParaphrases: [1000, 1001, 1002, 1003, 1149, 5].map(
+          (commentId) => ({ commentId, paraphrase: "A line." }),
+        ),
       },
     });
     const store = fakeStore();
@@ -166,6 +193,19 @@ describe("SummaryService", () => {
     expect(saved.content.keyInsights).toEqual([
       { text: "Kept.", commentIds: [1000] },
     ]);
+    expect(saved.content.disagreements).toEqual([
+      {
+        question: "Kept?",
+        sides: [
+          { name: "Yes", argument: "Yes.", commentIds: [1001] },
+          { name: "No", argument: "No.", commentIds: [1002] },
+        ],
+      },
+    ]);
+    expect(
+      saved.content.commentParaphrases.map(({ commentId }) => commentId),
+    ).toEqual([1000, 1001, 1002]);
+    expect(consoleWarn).not.toHaveBeenCalled();
     expect(result).toBe(saved.content);
     expect(saved.commentCount).toBeGreaterThan(0);
     expect(saved.commentCount).toBeLessThan(oversized.length);
@@ -198,6 +238,39 @@ describe("SummaryService", () => {
 
     expect(result?.keyInsights).toEqual([]);
     expect(store.saveSummary).toHaveBeenCalledTimes(1);
+  });
+
+  test("warns, but still saves, when every disagreement is dropped", async () => {
+    mockModel({
+      output: {
+        ...answer,
+        disagreements: [
+          {
+            question: "Invented?",
+            sides: [
+              { name: "Yes", argument: "Yes.", commentIds: [201] },
+              { name: "No", argument: "No.", commentIds: [5] },
+            ],
+          },
+        ],
+      },
+    });
+    const store = fakeStore();
+
+    const result = await new SummaryService(store).getSummary(story, comments);
+
+    expect(result).toEqual(answer);
+    expect(store.saveSummary).toHaveBeenCalledTimes(1);
+    expect(consoleWarn).toHaveBeenCalledTimes(1);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  test("doesn't warn when the model offered no disagreements", async () => {
+    mockModel();
+
+    await new SummaryService(fakeStore()).getSummary(story, comments);
+
+    expect(consoleWarn).not.toHaveBeenCalled();
   });
 
   test("gives up on the model before the page's time limit", () => {
