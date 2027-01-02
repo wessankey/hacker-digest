@@ -11,7 +11,7 @@ Built with Next.js 16, React 19, Tailwind CSS 4, the AI SDK (through Vercel AI G
 Two daily limits keep the cost of new summaries down. Both reset at midnight UTC, and saved summaries in the current format always open.
 
 - **$1 across the site.** A new summary may start while less than $1 is counted. Each one in progress counts as $0.50 until its actual cost is known, and stays at $0.50 if it never is. One that starts just below the cap can take the day to about $1.50.
-- **5 new summaries per visitor.** Attempts that fail count too, as they may have cost money, except those refused by a spending limit (the site's or the gateway's). Visitors are told apart by a hash of their IP address that changes daily; the address itself is never stored. The hash needs a secret, `VISITOR_ID_SECRET`, set in every Vercel environment. Without it no new summaries are written.
+- **5 new summaries per visitor.** AI calls that fail count too, as they may have cost money, except those the gateway's budget refuses. Visitors are told apart by a hash of their IP address that changes daily; the address itself is never stored. The hash needs a secret, `VISITOR_ID_SECRET`, set in every Vercel environment. Without it no new summaries are written.
 
 The monthly budget set in Vercel AI Gateway is the final backstop. The limits are in `src/api/services/limits/SummaryLimits.ts`.
 
